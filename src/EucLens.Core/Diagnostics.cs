@@ -81,6 +81,11 @@ public sealed record DiagnosticThresholds
     public double RttInstabilitySpreadMs { get; init; } = 50;
     public double PacketLossWarningPercent { get; init; } = 1;
     public double PacketLossCriticalPercent { get; init; } = 5;
+    /// <summary>
+    /// Uplink jitter warning, milliseconds. Initial default, not a KB 89350 threshold: the same number Omnissa publishes as
+    /// NetworkStatsBeatRttvMSHigh for Horizon Client RTT-variance scoring. There is no second (critical) default.
+    /// </summary>
+    public double JitterWarningMs { get; init; } = 30;
     public int ReconnectWarningCount { get; init; } = 1;
 
     // Graphics.
@@ -140,6 +145,7 @@ public sealed record DiagnosticThresholds
         Range(nameof(PacketLossWarningPercent), PacketLossWarningPercent, 0.01, 50);
         Range(nameof(PacketLossCriticalPercent), PacketLossCriticalPercent, 0.01, 100);
         Ordered(nameof(PacketLossWarningPercent), PacketLossWarningPercent, nameof(PacketLossCriticalPercent), PacketLossCriticalPercent);
+        Range(nameof(JitterWarningMs), JitterWarningMs, 1, 5000);
         Range(nameof(ReconnectWarningCount), ReconnectWarningCount, 1, 100);
         Range(nameof(LowFps), LowFps, 1, 60);
         Range(nameof(ActivityDirtyFps), ActivityDirtyFps, 0.5, 60);

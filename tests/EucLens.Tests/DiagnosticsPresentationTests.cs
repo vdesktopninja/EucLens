@@ -45,7 +45,7 @@ public sealed class DiagnosticsPresentationTests
     {
         var blast = new Dictionary<string, Metric> { ["rtt"] = M(rtt, "ms") };
         if (dirty is not null) blast["dirtyFps"] = M(dirty, "FPS");
-        if (jitter is not null) { blast["jitter"] = M(jitter, "raw (unit unverified)"); blast["estimatedBandwidth"] = M(5000, "raw (unit unverified)"); }
+        if (jitter is not null) { blast["jitter"] = M(jitter, "ms"); blast["estimatedBandwidth"] = M(5000, "Kbps"); }
         var host = new List<MetricEntry>
         {
             new("memory.availableGiB", MetricCategory.WindowsMemory, "Available", M(4, "GiB")),
@@ -284,13 +284,13 @@ public sealed class DiagnosticsPresentationTests
         Assert.Equal("No active warnings", connection.ActiveProblems);
         Assert.Contains(connection.Measurements, m => m is { Label: "RTT P95", Value: "30 ms", Threshold: "≥ 150 ms warning" });
         Assert.Contains(connection.Measurements, m => m is { Label: "Packet loss (uplink) mean", Value: "0 %" });
-        Assert.Contains(connection.Details, d => d.StartsWith("Jitter and estimated bandwidth units unverified", StringComparison.Ordinal));
+        Assert.Contains(connection.Details, d => d.Contains("not link capacity", StringComparison.Ordinal));
         // Low FPS is only judged while Blast dirty frames show the screen changing; without that counter the threshold is shown as inactive.
         Assert.Contains(s.Vm.Domains.Single(d => d.DomainKey == DiagnosticDomain.Graphics).Measurements,
             m => m.Label == "FPS P50" && m.Threshold == "< 15 FPS warning" && m.Condition.StartsWith("Low-FPS rule inactive", StringComparison.Ordinal));
 
         Assert.Equal("Partial coverage", s.Vm.DataQuality.Level);
-        Assert.Equal("2", s.Vm.DataQuality.Rows.Single(r => r.Label.StartsWith("Unverified units", StringComparison.Ordinal)).Value);
+        Assert.Equal("None", s.Vm.DataQuality.Rows.Single(r => r.Label.StartsWith("Unverified units", StringComparison.Ordinal)).Value);
         // Collector availability (5 of 6 raw counters) is reported separately from diagnostic coverage.
         Assert.Equal("5 of 6", s.Vm.DataQuality.Rows.Single(r => r.Label == "Collector metrics with a value").Value);
 
@@ -507,7 +507,8 @@ public sealed class DiagnosticsPresentationTests
         var connection = Tile(s, DiagnosticDomain.Connection);
         Assert.DoesNotContain(connection.Measurements, m => m.Label.StartsWith("Reconnects", StringComparison.Ordinal));
         Assert.Contains("reconnects unavailable", connection.CoverageReason);
-        Assert.Contains("units unverified", connection.CoverageReason);
+        Assert.DoesNotContain("unverified", connection.CoverageReason);
+        Assert.Contains("not link capacity", connection.CoverageNote);
         // The sample-level detail of an unavailable input stays behind the expander.
         Assert.Contains(connection.Details, d => d.StartsWith("Reconnects:", StringComparison.Ordinal));
         var graphics = Tile(s, DiagnosticDomain.Graphics);

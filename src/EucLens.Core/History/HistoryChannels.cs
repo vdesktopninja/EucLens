@@ -8,11 +8,20 @@ public static class HistoryChannels
 {
     private static Metric? Blast(SessionSnapshot s, string key) => s.BlastMetrics is { } m && m.TryGetValue(key, out var metric) ? metric : null;
 
+    /// <summary>Reads a Blast counter and applies the unit KB 89350 documents. Older recordings keep their bytes; only the label changes in memory.</summary>
+    private static Metric? Documented(SessionSnapshot s, string key)
+    {
+        var metric = Blast(s, key);
+        return metric is null ? null : BlastSessionTransport.WithDocumentedUnit(key, metric);
+    }
+
     public static IReadOnlyList<HistoryChannel> All { get; } =
     [
         new("rtt", "Round-trip time", HistoryGroup.Connection, true, s => s.Connection.RoundTripTime, "Protocol round-trip time"),
-        new("packetLoss", "Packet loss", HistoryGroup.Connection, true, s => s.Connection.PacketLoss),
-        new("availableBandwidth", "Available bandwidth", HistoryGroup.Connection, false, s => s.Connection.AvailableBandwidth, "Estimated bandwidth as reported; shown in raw counter units when the unit is not verified"),
+        new("packetLoss", "Packet loss", HistoryGroup.Connection, true, s => BlastSessionTransport.PresentPacketLoss(s), "Uplink packet loss. Not assessed when Blast byte counters show TCP only (KB 89350)."),
+        new("jitter", "Uplink jitter", HistoryGroup.Connection, true, s => Documented(s, "jitter"), "Network jitter for uplink, milliseconds (KB 89350)"),
+        new("estimatedBandwidth", "Estimated uplink bandwidth", HistoryGroup.Connection, false, s => Documented(s, "estimatedBandwidth"), "Estimated uplink bandwidth in Kbps (KB 89350). Not a measured link capacity."),
+        new("availableBandwidth", "Available bandwidth", HistoryGroup.Connection, false, s => s.Connection.AvailableBandwidth, "Link capacity. Estimated Bandwidth (Uplink) is not used here."),
         new("bandwidthConsumption", "Bandwidth consumption", HistoryGroup.Connection, true, s => s.Connection.BandwidthConsumption),
         new("fps", "Frames per second", HistoryGroup.Graphics, false, s => s.Graphics.FramesPerSecond),
         new("dirtyFps", "Dirty frames per second", HistoryGroup.Graphics, false, s => Blast(s, "dirtyFps")),

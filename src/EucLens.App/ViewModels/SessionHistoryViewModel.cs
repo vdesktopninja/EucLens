@@ -840,10 +840,14 @@ public sealed class SessionHistoryViewModel : ObservableObject
     {
         yield return ("Round-trip time", s.Connection.RoundTripTime); yield return ("Network latency", s.Connection.NetworkLatency);
         yield return ("Available bandwidth", s.Connection.AvailableBandwidth); yield return ("Bandwidth consumption", s.Connection.BandwidthConsumption);
-        yield return ("Packet loss", s.Connection.PacketLoss); yield return ("Frames per second", s.Graphics.FramesPerSecond); yield return ("Dropped frames", s.Graphics.DroppedFramesPercent);
+        yield return ("Packet loss", BlastSessionTransport.PresentPacketLoss(s)); yield return ("Frames per second", s.Graphics.FramesPerSecond); yield return ("Dropped frames", s.Graphics.DroppedFramesPercent);
         yield return ("CPU utilization", s.System.CpuUtilization); yield return ("Memory utilization", s.System.RamUtilization); yield return ("Disk activity", s.System.DiskActivity);
         yield return ("GPU utilization", s.Gpu.Utilization); yield return ("GPU memory utilization", s.Gpu.VramUtilization);
-        foreach (var (key, metric) in (s.BlastMetrics ?? new Dictionary<string, Metric>()).OrderBy(k => k.Key, StringComparer.Ordinal)) yield return ("Blast: " + key, metric);
+        foreach (var (key, metric) in (s.BlastMetrics ?? new Dictionary<string, Metric>()).OrderBy(k => k.Key, StringComparer.Ordinal))
+        {
+            var shown = key == "packetLoss" ? BlastSessionTransport.PresentPacketLoss(metric, s.BlastMetrics) : BlastSessionTransport.WithDocumentedUnit(key, metric);
+            yield return ("Blast: " + key, shown);
+        }
     }
 
     private static HistoryEvidenceRow Row(string sample, string name, Metric m) => new(sample, name,

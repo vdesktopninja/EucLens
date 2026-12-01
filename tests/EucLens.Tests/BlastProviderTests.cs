@@ -175,9 +175,20 @@ public sealed class BlastProviderTests
     }
 
     [Fact]
-    public void UndocumentedUnitsAreFlaggedAndNotScaled()
+    public void Kb89350UnitsAreAppliedWithoutScalingAndUndocumentedRatesStayUnverified()
     {
-        foreach (var key in new[] { "jitter", "estimatedBandwidth", "pollRate", "fbcRate" })
+        var jitter = BlastCounterCatalog.All.Single(d => d.Key == "jitter");
+        var bandwidth = BlastCounterCatalog.All.Single(d => d.Key == "estimatedBandwidth");
+        Assert.Equal("ms", jitter.Unit); Assert.True(jitter.UnitVerified); Assert.Equal(1, jitter.Scale);
+        Assert.Equal("Kbps", bandwidth.Unit); Assert.True(bandwidth.UnitVerified); Assert.Equal(1, bandwidth.Scale);
+        foreach (var key in new[] { "udpReceivedInstantaneous", "udpTransmittedInstantaneous", "tcpReceivedInstantaneous", "tcpTransmittedInstantaneous" })
+        {
+            var definition = BlastCounterCatalog.All.Single(d => d.Key == key);
+            Assert.Equal("bytes/s", definition.Unit);
+            Assert.True(definition.UnitVerified);
+            Assert.Equal(1, definition.Scale);
+        }
+        foreach (var key in new[] { "pollRate", "fbcRate" })
         {
             var definition = BlastCounterCatalog.All.Single(d => d.Key == key);
             Assert.False(definition.UnitVerified);
@@ -304,6 +315,74 @@ public sealed class BlastProviderTests
         Assert.Contains("Recording stopped", vm.Status);
         Assert.Empty(vm.OverviewCards);
         Assert.StartsWith("SYNTHETIC TEST DATA", vm.ModeBanner);
+    }
+
+    [Fact]
+    public async Task TcpOnlyPacketLossIsUnavailableInsteadOfZero()
+    {
+        var reader = new FakeReader();
+        const string instance = "Session ID: 3; (main)";
+        reader.Add(Session, instance, "Packet Loss (Uplink)", 0, raw: 0);
+        reader.Add(Session, instance, "Cumulative Received Bytes over UDP", 0);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over UDP", 0);
+        reader.Add(Session, instance, "Cumulative Received Bytes over TCP", 8000);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over TCP", 2000);
+        reader.Add(Session, instance, "Jitter (Uplink)", 12);
+        reader.Add(Session, instance, "Estimated Bandwidth (Uplink)", 4000);
+        await using var provider = new OmnissaBlastProvider(reader, new FakeContext(3));
+
+        var sample = await provider.CollectAsync();
+
+        Assert.Equal(MetricStatus.Unavailable, sample.Connection.PacketLoss.Status);
+        Assert.Null(sample.Connection.PacketLoss.Value);
+        Assert.Contains("not assessed over TCP", sample.Connection.PacketLoss.UnavailableReason);
+        Assert.Equal("N/A", sample.Connection.PacketLoss.Display);
+        Assert.Equal(MetricStatus.Unavailable, sample.BlastMetrics!["packetLoss"].Status);
+        Assert.Null(sample.BlastMetrics["packetLoss"].Value);
+        Assert.Contains("TCP inferred", sample.Session.Transport);
+        Assert.Equal("ms", sample.BlastMetrics["jitter"].Unit);
+        Assert.Equal(12, sample.BlastMetrics["jitter"].Value);
+        Assert.Equal("Kbps", sample.BlastMetrics["estimatedBandwidth"].Unit);
+        Assert.Equal(4000, sample.BlastMetrics["estimatedBandwidth"].Value);
+        Assert.Equal(MetricStatus.Unavailable, sample.Connection.AvailableBandwidth.Status);
+        Assert.Contains("not a measured link capacity", sample.Connection.AvailableBandwidth.UnavailableReason);
+    }
+
+    [Fact]
+    public async Task UdpTrafficKeepsPacketLossZeroAsAMeasurement()
+    {
+        var reader = new FakeReader();
+        const string instance = "Session ID: 3; (main)";
+        reader.Add(Session, instance, "Packet Loss (Uplink)", 0, raw: 0);
+        reader.Add(Session, instance, "Cumulative Received Bytes over UDP", 5000);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over UDP", 1000);
+        reader.Add(Session, instance, "Cumulative Received Bytes over TCP", 100);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over TCP", 50);
+        await using var provider = new OmnissaBlastProvider(reader, new FakeContext(3));
+
+        var sample = await provider.CollectAsync();
+
+        Assert.Equal(MetricStatus.Available, sample.Connection.PacketLoss.Status);
+        Assert.Equal(0, sample.Connection.PacketLoss.Value);
+        Assert.Contains("UDP or mixed", sample.Session.Transport);
+    }
+
+    [Fact]
+    public async Task IdleByteCountersDoNotClaimTcp()
+    {
+        var reader = new FakeReader();
+        const string instance = "Session ID: 3; (main)";
+        reader.Add(Session, instance, "Packet Loss (Uplink)", 0);
+        reader.Add(Session, instance, "Cumulative Received Bytes over UDP", 0);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over UDP", 0);
+        reader.Add(Session, instance, "Cumulative Received Bytes over TCP", 0);
+        reader.Add(Session, instance, "Cumulative Transmitted Bytes over TCP", 0);
+        await using var provider = new OmnissaBlastProvider(reader, new FakeContext(3));
+
+        var loss = (await provider.CollectAsync()).Connection.PacketLoss;
+
+        Assert.Equal(MetricStatus.Available, loss.Status);
+        Assert.Equal(0, loss.Value);
     }
 
     private sealed class FakeContext(int session, bool installed = true, bool active = true) : IBlastSessionContext

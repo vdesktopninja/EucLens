@@ -4,7 +4,13 @@ All notable changes to EUC Lens are listed here. The application version is set 
 
 ## Unreleased
 
-Fixes to exports and to a test; no change to metrics, rules, thresholds, the recording format or the CSV and JSON columns.
+Blast counter units and the TCP packet-loss caveat, from Omnissa KB 89350. The recording format is unchanged (`euclens.recording/1`): older files still open, and their stored unit strings are not rewritten.
+
+- **Documented Blast units.** KB 89350 states Jitter (Uplink) in milliseconds, Estimated Bandwidth (Uplink) in Kbps, and the instantaneous TCP/UDP byte counters as bytes per second. Those counters are shown in those units and are no longer excluded as unverified. Estimated Bandwidth is still not treated as link capacity, so bandwidth saturation is not assessed. Poll Rate and FBC Rate stay unverified: the article names no unit for them. Encoder Type stays a raw code; the article says it is the current encoder type from Horizon 2206 and does not map codes to codecs.
+- **Jitter is evaluated.** Live diagnostics (`connection.jitter.sustained`) and Session History (`conn.jitter.high`) compare uplink jitter with a 30 ms warning. That number is the initial default shared with Horizon Client's RTT-variance high bound, not a threshold KB 89350 publishes for this counter. Recordings that stored the unscaled counter as `raw (unit unverified)` are read as milliseconds.
+- **Packet loss on TCP is not a measured zero.** KB 89350 Note 1: Blast does not see the TCP stack, so Packet Loss (Uplink) does not increment from zero on TCP (except a complete disconnect until timeout). When the four cumulative byte counters show UDP at zero and TCP above zero, the reading is unavailable with the reason "not assessed over TCP". Packet-loss findings report Insufficient Data with that reason. A zero on UDP, or when the byte counters do not show TCP-only traffic, stays a measurement.
+
+The export fixes below are the earlier unreleased work. They do not change the CSV or JSON columns.
 
 - **Recording CSV is protected against spreadsheet formulas.** Recorded text (units, sources, encoder, codec, graphics mode, GPU model, driver, resolution, protocol detection, collection status and finding text) now gets the same protection as the findings CSV: one leading apostrophe, control characters replaced, and a bound of 32,000 characters per cell (the timeline CSV keeps its formula guard and quoting). Counter names from a recording get the same treatment in the header and are quoted when they need it, so they cannot split or inject a header cell. Numbers are unchanged, and a negative number stays a number.
 - **Recording CSV header and rows come from one snapshot.** Exporting a recording that is still being written no longer lets a row carry columns the header does not have: the export fixes the number of samples in its first pass and writes exactly those.

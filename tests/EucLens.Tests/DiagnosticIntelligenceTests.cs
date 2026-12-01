@@ -39,7 +39,7 @@ public sealed class DiagnosticIntelligenceTests
         var blast = new Dictionary<string, Metric>();
         if (x.Dirty is not null) blast["dirtyFps"] = M(x.Dirty, "FPS");
         if (x.Reconnects is not null) blast["reconnects"] = M(x.Reconnects, "count");
-        if (x.Jitter is not null) { blast["jitter"] = M(x.Jitter, "raw (unit unverified)"); blast["estimatedBandwidth"] = M(5000, "raw (unit unverified)"); }
+        if (x.Jitter is not null) { blast["jitter"] = M(x.Jitter, "ms"); blast["estimatedBandwidth"] = M(5000, "Kbps"); }
         var host = new List<MetricEntry>
         {
             new("memory.availableGiB", MetricCategory.WindowsMemory, "Available", M(x.AvailableGiB, "GiB")),
@@ -146,18 +146,26 @@ public sealed class DiagnosticIntelligenceTests
     }
 
     [Fact]
-    public void UnverifiedUnitMetricsAreEvidenceOnly()
+    public void DocumentedJitterIsEvaluatedAndEstimatedBandwidthIsNotLinkCapacity()
     {
-        var r = New().Run(60, new Sample(Jitter: 99_999));
-
-        var connection = r.Assessments!.Single(a => a.Domain == DiagnosticDomain.Connection);
+        var calm = New().Run(60, new Sample(Jitter: 3));
+        var connection = calm.Assessments!.Single(a => a.Domain == DiagnosticDomain.Connection);
         Assert.Equal(HealthState.Healthy, connection.State);
         Assert.Equal(AssessmentCoverage.Partial, connection.Coverage);
-        Assert.Contains("jitter and estimated bandwidth units unverified", connection.CoverageNote);
-        var info = Active(r, DiagnosticRuleIds.ExcludedMetrics)!;
+        Assert.Contains("not link capacity", connection.CoverageNote);
+        Assert.DoesNotContain("unverified", connection.CoverageNote);
+        var jitter = calm.Inputs!.Single(i => i.Key == DiagnosticMetrics.Jitter);
+        Assert.Equal(InputState.Evaluated, jitter.State);
+        Assert.Equal("ms", jitter.Unit);
+        var info = Active(calm, DiagnosticRuleIds.ExcludedMetrics)!;
         Assert.Equal(Severity.Info, info.Severity);
-        Assert.Contains("not which transport was negotiated", info.Description);
-        Assert.DoesNotContain(r.Findings!, f => f.Severity > Severity.Info);
+        Assert.Contains("Kbps", info.Description);
+        Assert.DoesNotContain("no documented units", info.Description);
+        Assert.DoesNotContain(calm.Findings!, f => f.Severity > Severity.Info);
+
+        var rough = New().Run(60, new Sample(Jitter: 45));
+        Assert.Equal(Severity.Warning, Active(rough, DiagnosticRuleIds.Jitter)!.Severity);
+        Assert.Contains("ms", Active(rough, DiagnosticRuleIds.Jitter)!.Description);
     }
 
     // ---------- guest ----------

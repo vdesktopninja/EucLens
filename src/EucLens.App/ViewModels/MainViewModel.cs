@@ -236,7 +236,8 @@ public sealed class MainViewModel : ObservableObject
         yield return new("Sustained condition", $"≥ {N(t.SustainedFraction * 100)} % of covered time", $"Needs ≥ {N(t.MinimumCoverageFraction * 100)} % window coverage and ≥ {t.MinimumValidSamples} valid samples.");
         yield return new("Recovery (hysteresis)", $"{N(t.RecoveryMarginPercent)} % below warning for {N(t.RecoveryWindowSeconds)} s", $"Findings without data expire after {N(t.StaleFindingSeconds)} s.");
         yield return new("Blast RTT warning / critical", $"{N(t.RttWarningMs)} / {N(t.RttCriticalMs)} ms", "Round-trip, not one-way latency.");
-        yield return new("Uplink packet loss warning / critical", $"{N(t.PacketLossWarningPercent)} / {N(t.PacketLossCriticalPercent)} %", "Mean over the standard window.");
+        yield return new("Uplink packet loss warning / critical", $"{N(t.PacketLossWarningPercent)} / {N(t.PacketLossCriticalPercent)} %", "Mean over the standard window. Not assessed on TCP.");
+        yield return new("Uplink jitter warning", $"≥ {N(t.JitterWarningMs)} ms", "Milliseconds (KB 89350). Initial default, not a KB threshold.");
         yield return new("Low FPS (while the content is changing)", $"< {N(t.LowFps)} FPS", $"Judged only when Blast dirty FPS ≥ {N(t.LowFps)}; not judged without that counter.");
         yield return new("Guest CPU warning / critical", $"{N(t.CpuWarningPercent)} / {N(t.CpuCriticalPercent)} %", "Machine-wide guest CPU.");
         yield return new("Guest RAM warning / critical", $"{N(t.MemoryWarningPercent)} / {N(t.MemoryCriticalPercent)} %", $"Or available ≤ {N(t.AvailableRamWarningGiB)} / {N(t.AvailableRamCriticalGiB)} GiB.");

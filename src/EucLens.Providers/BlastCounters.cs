@@ -33,18 +33,22 @@ public static partial class BlastCounterCatalog
     public static IReadOnlyList<BlastCounterDefinition> All { get; } = Array.AsReadOnly(new[]
     {
         S("rtt", "RTT", "ms"),
-        S("jitter", "Jitter (Uplink)", "raw (unit unverified)", false),
-        S("packetLoss", "Packet Loss (Uplink)", "%"),
-        S("estimatedBandwidth", "Estimated Bandwidth (Uplink)", "raw (unit unverified)", false),
+        // KB 89350: "Jitter (Uplink) - Network jitter for uplink in Milliseconds."
+        S("jitter", "Jitter (Uplink)", BlastSessionTransport.JitterUnit),
+        S("packetLoss", "Packet Loss (Uplink)", BlastSessionTransport.PacketLossUnit),
+        // KB 89350: "Estimated Bandwidth (Uplink) - Estimated network bandwidth for uplink in Kbps."
+        // Not a measured link capacity; connection available-bandwidth stays unavailable.
+        S("estimatedBandwidth", "Estimated Bandwidth (Uplink)", BlastSessionTransport.EstimatedBandwidthUnit),
         S("reconnects", "Automatic Reconnect Count", "count"),
         S("udpReceivedBytes", "Cumulative Received Bytes over UDP", "bytes"),
         S("udpTransmittedBytes", "Cumulative Transmitted Bytes over UDP", "bytes"),
         S("tcpReceivedBytes", "Cumulative Received Bytes over TCP", "bytes"),
         S("tcpTransmittedBytes", "Cumulative Transmitted Bytes over TCP", "bytes"),
-        S("udpReceivedInstantaneous", "Instantaneous Received Bytes over UDP", "raw (interval unverified)", false),
-        S("udpTransmittedInstantaneous", "Instantaneous Transmitted Bytes over UDP", "raw (interval unverified)", false),
-        S("tcpReceivedInstantaneous", "Instantaneous Received Bytes over TCP", "raw (interval unverified)", false),
-        S("tcpTransmittedInstantaneous", "Instantaneous Transmitted Bytes over TCP", "raw (interval unverified)", false),
+        // KB 89350: "Instantaneous received/transmitted bytes (per second)". Value is already per second; it is not rescaled.
+        S("udpReceivedInstantaneous", "Instantaneous Received Bytes over UDP", BlastSessionTransport.InstantaneousBytesUnit),
+        S("udpTransmittedInstantaneous", "Instantaneous Transmitted Bytes over UDP", BlastSessionTransport.InstantaneousBytesUnit),
+        S("tcpReceivedInstantaneous", "Instantaneous Received Bytes over TCP", BlastSessionTransport.InstantaneousBytesUnit),
+        S("tcpTransmittedInstantaneous", "Instantaneous Transmitted Bytes over TCP", BlastSessionTransport.InstantaneousBytesUnit),
         I("encoderType", "Encoder Type", "raw code"),
         I("fps", "Frames per second", "FPS"),
         I("dirtyFps", "Dirty frames per second", "FPS"),

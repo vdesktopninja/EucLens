@@ -10,7 +10,7 @@ internal static class AnomalyNarrative
 {
     public const string NoCause = "The recording does not establish the underlying cause.";
 
-    private static readonly HashSet<string> BlastChannels = ["rtt", "packetLoss", "fps", "dirtyFps", "droppedFrames", "outQueueing", "bandwidthConsumption"];
+    private static readonly HashSet<string> BlastChannels = ["rtt", "packetLoss", "jitter", "fps", "dirtyFps", "droppedFrames", "outQueueing", "bandwidthConsumption"];
 
     public static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
@@ -94,8 +94,11 @@ internal static class AnomalyNarrative
         {
             case "conn.loss.sustained": case "conn.loss.burst":
                 yield return blast
-                    ? "Only the uplink packet-loss counter is recorded; loss in the other direction was not measured."
+                    ? "Only the uplink packet-loss counter is recorded; loss in the other direction was not measured. On TCP the counter is not assessed (KB 89350)."
                     : "The recording does not state the direction of the measured packet loss.";
+                break;
+            case "conn.jitter.high":
+                yield return "Jitter (Uplink) is milliseconds (KB 89350). The 30 ms threshold is the initial default shared with live diagnostics (Horizon Client's RTT-variance high bound), not a threshold KB 89350 sets for this counter. It is uplink only.";
                 break;
             case "gfx.fps.low": case "gfx.dropped.high":
                 yield return "Display activity was established from the recorded Dirty FPS counter only; a workload value stored in an older recording is not evidence of activity.";

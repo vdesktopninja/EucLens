@@ -35,33 +35,43 @@ Without the dirty-frame counter low FPS is not judged.
 ## Metrics and units
 
 Units are converted only where Omnissa documents the unit, either in the
-counter name or in the [Horizon Help Desk session details][helpdesk] (RTT in ms,
-packet loss as a percentage). Everything else is shown as the raw counter value,
-with a unit label ending in `unverified`.
+counter name, in the [Horizon Help Desk session details][helpdesk], or in
+[KB 89350][kb89350] (*Horizon Remote Protocol Performance Counters*). The lines
+below are quoted from the English article body. Everything else is shown as the
+raw counter value, with a unit label ending in `unverified`.
 
 | Counter set | Counter | EUC Lens key | Shown as |
 |---|---|---|---|
-| Session | RTT | `rtt` | ms (dashboard RTT + chart) |
-| Session | Packet Loss (Uplink) | `packetLoss` | % |
-| Session | Jitter (Uplink) | `jitter` | raw (unit unverified) |
-| Session | Estimated Bandwidth (Uplink) | `estimatedBandwidth` | raw (unit unverified). Community tools report Kbps, but Omnissa does not document it, so it is not converted and not used as "available bandwidth" |
+| Session | RTT | `rtt` | ms. KB 89350: "Estimated Round Trip Time in Milliseconds between Client and Agent." |
+| Session | Packet Loss (Uplink) | `packetLoss` | %. KB 89350: "Network packet loss for uplink in percentage." On TCP this reading is not assessed (see below) |
+| Session | Jitter (Uplink) | `jitter` | ms. KB 89350: "Network jitter for uplink in Milliseconds." |
+| Session | Estimated Bandwidth (Uplink) | `estimatedBandwidth` | Kbps. KB 89350: "Estimated network bandwidth for uplink in Kbps." Shown in that unit. It is not used as available bandwidth or link capacity (the same article maps it to PCoIP "TX BW Active Limit kbit/sec") |
 | Session | Automatic Reconnect Count | `reconnects` | count |
 | Session | Cumulative Received/Transmitted Bytes over UDP/TCP | `udp*/tcp*Bytes` | bytes |
-| Session | Instantaneous Received/Transmitted Bytes over UDP/TCP | `*Instantaneous` | raw (interval unverified) |
+| Session | Instantaneous Received/Transmitted Bytes over UDP/TCP | `*Instantaneous` | bytes/s. KB 89350: "Instantaneous received bytes (per second)" (and the same wording for transmitted and for UDP). The value is already per second and is not rescaled |
 | Imaging | Frames per second | `fps` | FPS (dashboard FPS + chart) |
 | Imaging | Dirty frames per second | `dirtyFps` | FPS |
 | Imaging | Inbound / Outbound Bandwidth (Kbps) | `imagingInboundMbps` / `imagingOutboundMbps` | Mbps (= Kbps ÷ 1000); outbound feeds "Current bandwidth" |
 | Imaging | Out Queueing time (us) | `outQueueingTime` | µs |
 | Imaging | Total frames, Total dirty frames | `totalFrames`, `totalDirtyFrames` | frames |
 | Imaging | Received/Transmitted Packets, Bytes | `imaging*` | packets / bytes |
-| Imaging | Poll Rate, FBC Rate | `pollRate`, `fbcRate` | raw (unit unverified) |
-| Imaging | Encoder Type | `encoderType` | `Raw code N`. No codec name is inferred from it |
+| Imaging | Poll Rate, FBC Rate | `pollRate`, `fbcRate` | raw (unit unverified). KB 89350 says "Poll rate - Poll rate" and "FBC rate - FBC rate. The frame rate in the guest OS as seen by Blast" and does not name a unit, so none is applied |
+| Imaging | Encoder Type | `encoderType` | `Raw code N`. KB 89350: "Current encoder type. (Only in Horizon 2206 and newer)". No codec name is inferred from the code |
+
+### Packet loss on TCP
+
+KB 89350 Note 1, on Packet Loss (Uplink):
+
+> Blast does not have insight into what is occurring in the TCP stack. If your session uses TCP, this metric will not increment from zero. The exception will be if the network connection is lost completely, there will be some loss until the session times out.
+
+EUC Lens does not publish a negotiated-transport counter. It treats the session as TCP-only when all four cumulative byte counters were read, UDP received and transmitted are both zero, and TCP has carried bytes. Any UDP byte means packet loss is assessed. Both sides at zero, or any of those counters missing, is unknown, and a zero stays a measurement. On TCP-only traffic an available loss reading (including a non-zero one during a total disconnect) is shown as unavailable, reason "not assessed over TCP", and is not a measured 0. Findings that need packet loss then report Insufficient Data with that reason. The raw counter is kept for a PerfMon comparison and is not plotted as zero.
 
 **Not exposed by these counter sets (always N/A in Real Session):** one-way
 network latency, available link capacity, dropped frames, codec name, hardware
-encoding, resolution, negotiated transport, client hostname, and GPU, CPU, RAM
-and disk utilisation. Other Blast channels (Audio, Clipboard, RTAV, HTML5 MMR,
-USB, CDR, FIDO2, RdeServer) are not collected yet.
+encoding, resolution, the negotiated transport (byte counters only show where
+traffic flowed), client hostname, and GPU, CPU, RAM and disk utilisation.
+Other Blast channels (Audio, Clipboard, RTAV, HTML5 MMR, USB, CDR, FIDO2,
+RdeServer) are not collected yet.
 
 ## Validating against PerfMon
 
@@ -82,7 +92,7 @@ USB, CDR, FIDO2, RdeServer) are not collected yet.
    * RTT, packet loss and FPS match within one sampling interval. The two tools
      sample at slightly different moments, so compare trends rather than single values.
    * EUC Lens Mbps × 1000 = PerfMon `Outbound Bandwidth (Kbps)`.
-   * Raw values (jitter, estimated bandwidth, encoder type) match PerfMon exactly.
+   * Jitter matches PerfMon in milliseconds, and estimated bandwidth matches PerfMon in Kbps. Encoder type matches the raw code. Poll Rate and FBC Rate stay raw.
    * Each card's detail line shows the full counter path it read, so you can
      check that it uses your session's instance.
 8. For an offline comparison, record in EUC Lens and export CSV, and log the
@@ -132,3 +142,4 @@ session statistics on the desktop.
 | Counters missing entirely | Performance counter registration is damaged: `lodctr /R` (admin), then sign out and back in |
 
 [helpdesk]: https://docs.omnissa.com/Horizon-Administration-V2312/SessionDetailsforHorizonHelpDeskTool
+[kb89350]: https://kb.omnissa.com/s/article/89350

@@ -210,7 +210,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
 
     private static readonly Dictionary<string, string> Labels = new(StringComparer.Ordinal)
     {
-        ["RTT"] = "RTT", ["packet loss (uplink)"] = "Packet loss (uplink)", ["reconnects"] = "Reconnects", ["FPS"] = "FPS", ["dirty FPS"] = "Dirty FPS",
+        ["RTT"] = "RTT", ["packet loss (uplink)"] = "Packet loss (uplink)", ["jitter (uplink)"] = "Jitter (uplink)", ["reconnects"] = "Reconnects", ["FPS"] = "FPS", ["dirty FPS"] = "Dirty FPS",
         ["out queueing time"] = "Out queueing time", ["CPU"] = "CPU", ["RAM"] = "RAM", ["available RAM"] = "Available RAM", ["disk active time"] = "Disk active time",
         ["GPU"] = "GPU", ["VRAM"] = "VRAM", ["encoder"] = "Video encoder",
     };

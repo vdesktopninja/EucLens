@@ -48,7 +48,7 @@ Rules evaluate only when their required metrics are available and carry availabi
 
 | Source | Status |
 |---|---|
-| Omnissa Horizon Blast | **Implemented** from local Blast Session and Imaging performance counters; see [Horizon Blast monitoring](../HORIZON_BLAST.md). Open: documented units for jitter, estimated bandwidth, poll/FBC rate and instantaneous byte counters; Encoder Type code mapping; negotiated transport; other Blast channels. |
+| Omnissa Horizon Blast | **Implemented** from local Blast Session and Imaging performance counters; see [Horizon Blast monitoring](../HORIZON_BLAST.md). KB 89350 supplies jitter (ms), estimated bandwidth (Kbps, not link capacity) and instantaneous bytes (per second). Open: Poll Rate and FBC Rate units, Encoder Type code mapping, negotiated transport (byte counters are only a TCP-only inference for packet loss), other Blast channels. |
 | Windows CPU, memory, disk, GPU, display | **Implemented**, protocol-independent; see [System, GPU and display monitoring](../SYSTEM_GPU_MONITORING.md). NVIDIA NVML is an optional backend, loaded only from the driver's own files and never bundled; NVML devices are linked to DXGI adapters only by a unique PCI match. Open: per-process vGPU attribution and validation across vGPU software versions. |
 | Citrix HDX | **Not implemented.** Needs research first: supported sources, version and licensing matrix, session-to-client identity, counter definitions and units, permissions, and testing in real VDA sessions. |
 | Microsoft RDP | **Not implemented.** Needs documented session, transport and graphics measurement interfaces, session mapping and privilege requirements across supported Windows versions. |
