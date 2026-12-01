@@ -4,7 +4,9 @@ All notable changes to EUC Lens are listed here. The application version is set 
 
 ## Unreleased
 
-Blast counter units and the TCP packet-loss caveat, from Omnissa KB 89350. The recording format is unchanged (`euclens.recording/1`): older files still open, and their stored unit strings are not rewritten.
+## 0.6.0 — 2026-12-01
+
+Blast counter units and the TCP packet-loss caveat, from Omnissa KB 89350 (issue #4, pull request #5). The recording format is unchanged (`euclens.recording/1`): older files still open, and their stored unit strings are not rewritten.
 
 - **Documented Blast units.** KB 89350 states Jitter (Uplink) in milliseconds, Estimated Bandwidth (Uplink) in Kbps, and the instantaneous TCP/UDP byte counters as bytes per second. Those counters are shown in those units and are no longer excluded as unverified. Estimated Bandwidth is still not treated as link capacity, so bandwidth saturation is not assessed. Poll Rate and FBC Rate stay unverified: the article names no unit for them. Encoder Type stays a raw code; the article says it is the current encoder type from Horizon 2206 and does not map codes to codecs.
 - **Jitter is evaluated.** Live diagnostics (`connection.jitter.sustained`) and Session History (`conn.jitter.high`) compare uplink jitter with a 30 ms warning. That number is the initial default shared with Horizon Client's RTT-variance high bound, not a threshold KB 89350 publishes for this counter. Recordings that stored unscaled jitter or Estimated Bandwidth as `raw (unit unverified)` are read as milliseconds or Kbps, and instantaneous byte counters stored as `raw (interval unverified)` or `raw (unit unverified)` are read as bytes/s. The numbers are not scaled and the stored unit strings are kept.

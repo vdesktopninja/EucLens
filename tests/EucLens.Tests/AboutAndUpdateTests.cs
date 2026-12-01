@@ -36,13 +36,13 @@ public sealed class AboutAndUpdateTests
     {
         var props = Source("Directory.Build.props");
         var declared = Regex.Match(props, @"<Version>([^<]+)</Version>").Groups[1].Value;
-        Assert.Equal("0.5.1", declared);
+        Assert.Equal("0.6.0", declared);
         Assert.Equal(declared, AppVersion.Current);
         Assert.Equal(declared, AppIdentity.Current.Version);
         var core = typeof(AppVersion).Assembly;
         Assert.Equal(declared + ".0", core.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version);
         Assert.Equal(declared, core.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
-        // No source revision is appended to the product version: Explorer shows "0.5.1" exactly.
+        // No source revision is appended to the product version: Explorer shows "0.6.0" exactly.
         Assert.DoesNotContain("+", core.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion, StringComparison.Ordinal);
     }
 
@@ -52,7 +52,7 @@ public sealed class AboutAndUpdateTests
         foreach (var xaml in Directory.EnumerateFiles(Path.Combine(Repo(), "src/EucLens.App"), "*.xaml", SearchOption.AllDirectories).Where(f => !IsBuildOutput(f)))
             Assert.DoesNotMatch(@"\b\d+\.\d+\.\d+\b", File.ReadAllText(xaml));
         foreach (var code in new[] { "src/EucLens.App/ViewModels/AboutViewModel.cs", "src/EucLens.Core/About/AppIdentity.cs", "src/EucLens.Core/Updates/GitHubUpdateChecker.cs" })
-            Assert.DoesNotContain("0.5.1", Source(code), StringComparison.Ordinal);
+            Assert.DoesNotContain("0.6.0", Source(code), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -112,10 +112,10 @@ public sealed class AboutAndUpdateTests
     {
         var known = AppIdentity.Current with { Commit = "727acd1346d5415cecc4695bd7d3d0e949274158" };
         Assert.Equal("727acd1", known.ShortCommit);
-        Assert.Equal("0.5.1 (727acd1)", known.VersionWithBuild);
+        Assert.Equal("0.6.0 (727acd1)", known.VersionWithBuild);
         var local = AppIdentity.Current with { Commit = null };
         Assert.Null(local.ShortCommit);
-        Assert.Equal("0.5.1", local.VersionWithBuild);
+        Assert.Equal("0.6.0", local.VersionWithBuild);
         Assert.Equal("not recorded (local build)", new AboutViewModel(new AboutDesktop(), identity: local).BuildText);
         Assert.Equal("727acd1", new AboutViewModel(new AboutDesktop(), identity: known).BuildText);
     }
