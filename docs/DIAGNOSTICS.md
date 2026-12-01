@@ -73,8 +73,8 @@ Recovered and expired findings stay visible (most recent 50) with their end time
   as Healthy.
 * **Coverage:**
   * *Full*: every applicable metric was evaluable.
-  * *Partial*: some optional metrics were missing, or some were excluded by design
-    (for example, jitter units are unverified).
+  * *Partial*: some optional metrics were missing, or bandwidth saturation is not
+    assessed (Estimated Bandwidth is an uplink estimate, not link capacity).
   * *None*: the required metrics were missing.
 * GPU findings count towards VDI Guest Health. Data-quality findings are listed but do
   not change any domain state.
@@ -91,7 +91,8 @@ sustained/coverage requirements above.
 |---|---|---|---|
 | `connection.rtt.sustained` | Connection | RTT ≥ 150 / 300 ms | Interactive remote desktops are commonly comfortable below ~150 ms. 300 ms is clearly degraded. RTT is round-trip, not one-way latency. |
 | `connection.rtt.unstable` | Connection | RTT interquartile range (P75 − P25) ≥ 50 ms (Warning) | Detects persistently variable delay. The interquartile range ignores spikes in up to 25 % of samples, so brief spikes do not alert. |
-| `connection.packetloss.uplink` | Connection | Mean uplink loss ≥ 1 / 5 % | Sustained loss above ~1 % noticeably affects interactive protocols. **Uplink only**; downstream loss is not inferred. |
+| `connection.packetloss.uplink` | Connection | Mean uplink loss ≥ 1 / 5 % | Sustained loss above ~1 % noticeably affects interactive protocols. **Uplink only**; downstream loss is not inferred. When Blast byte counters show TCP only, the counter is **not assessed** (KB 89350) and the rule reports Insufficient Data instead of treating 0 as healthy. |
+| `connection.jitter.sustained` | Connection | Jitter ≥ 30 ms (Warning) | KB 89350: "Network jitter for uplink in Milliseconds." 30 ms is the initial default, the same number as Horizon Client's RTT-variance high bound (`NetworkStatsBeatRttvMSHigh`). It is not a threshold KB 89350 sets for this counter. |
 | `connection.reconnects` | Connection | Reconnect counter +1 within 120 s (Warning) | A reconnect is a user-visible interruption. Recovers after 120 s without increase. |
 | `graphics.fps.low` | Graphics | FPS < 15 for ≥ 70 % of the window (Warning) | Only while Blast dirty frames show the content changing at least as often as the threshold (dirty FPS mean ≥ 15 over the window). Without a dirty-frame counter low FPS is **not judged** (since 0.5.1; see *Screen activity*). A static, idle or slowly changing screen never alerts. |
 | `graphics.fps.unstable` | Graphics | FPS coefficient of variation ≥ 0.5 while dirty-FPS variation < 0.25 (Warning) | Frame delivery fluctuates while content changes steadily. Needs measured screen activity. |
@@ -104,7 +105,7 @@ sustained/coverage requirements above.
 | `gpu.software-rendering` | GPU | Information | No hardware GPU is a **supported configuration**, never a warning by itself. |
 | `dataquality.measurement-failures` | Data quality | ≥ 50 % of a core metric's samples stale or failed in 30 s (Warning) | Explains why assessments are limited. |
 | `dataquality.blast-unavailable` | Data quality | Information | No Blast counters for this session; guest and graphics assessments continue. |
-| `dataquality.excluded-metrics` | Data quality | Information | Jitter and estimated bandwidth have undocumented units and are shown as raw evidence only. Bandwidth saturation is not assessed (no verified capacity metric). UDP/TCP byte counts do not prove the negotiated transport. |
+| `dataquality.excluded-metrics` | Data quality | Information | Estimated Bandwidth (Uplink) is Kbps (KB 89350) and is not used as link capacity, so bandwidth saturation is not assessed. UDP/TCP byte counts show where traffic flowed, not the negotiated transport. Poll Rate and FBC Rate stay unverified. Jitter is evaluated in milliseconds. |
 
 ### Screen activity (no workload selection since 0.5.1)
 
@@ -148,7 +149,7 @@ measurement from any real environment.
 
 ```
 Connection: Healthy | Coverage Partial | RTT P95 36 ms · packet loss (uplink) mean 0 % · reconnects total 0 — within configured thresholds
-            jitter and estimated bandwidth units unverified (shown raw, not evaluated); bandwidth saturation not assessed
+            bandwidth saturation not assessed (Estimated Bandwidth is Kbps per KB 89350, not link capacity)
 Graphics:   Healthy | FPS P95 3 FPS · dirty FPS P95 1 FPS · CPU P95 16 % — within configured thresholds | low FPS judged only while Blast dirty frames show the content changing at least as often as the threshold
 Guest:      Healthy | CPU P95 16 % · RAM P95 45 % · available RAM mean 4.4 GiB | software rendering — GPU analysis not applicable
 Assessment: No graphics performance problem can be inferred from low FPS alone. [Expected — Blast dirty frames show a mostly static screen and CPU/RTT are normal]
@@ -272,7 +273,7 @@ first statement, so the conclusion is visible without expanding ("How to verify"
 **Health overview.** Tiles show state and active-problem count, a one-line summary, and compact rows of
 label · value · threshold. Required inputs always appear (a missing one reads "Not available", never 0). Optional inputs
 without data are not listed as rows. The coverage line names them ("Partial — dirty fps, out queueing time unavailable;
-jitter and estimated bandwidth units unverified"), and per-input sample counts stay under *Coverage details*.
+bandwidth saturation not assessed"), and per-input sample counts stay under *Coverage details*.
 Four tiles use 4 columns when each can have 320 DIP, otherwise 2, never an orphan row (`AdaptiveColumnsPanel.BalanceRows`).
 
 **Trends.** Plots are 190 DIP high (116 before), axis and line labels 12 DIP, tooltips 13 DIP, threshold lines 1.5 px dashed.

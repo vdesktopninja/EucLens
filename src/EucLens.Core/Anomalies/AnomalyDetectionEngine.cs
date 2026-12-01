@@ -158,6 +158,8 @@ public static class AnomalyDetectionEngine
                 }
                 finite[id] = finiteCount;
                 if (valid == 0 && reason is null) reason = outOfRange > 0 ? "Every recorded value was outside the plausible range." : "The metric never had a valid value in this recording.";
+                if (valid == 0 && !string.IsNullOrWhiteSpace(channel.UnavailableReason) && reason?.Contains(channel.UnavailableReason, StringComparison.Ordinal) != true)
+                    reason = $"{reason} {channel.UnavailableReason}";
                 result.Add(new(id, title, channel.Unit, supported && valid > 0, count, valid, outOfRange, count == 0 ? 0 : valid / (double)count, any ? FromTicks(first) : null, any ? FromTicks(last) : null, reason));
             }
             return result;
@@ -215,7 +217,12 @@ public static class AnomalyDetectionEngine
             var channel = input.Channel(rule.ChannelId);
             var missingWhat = rule.MissingMetricNote ?? $"{HistoryChannels.Find(rule.ChannelId)?.Title.ToLowerInvariant() ?? rule.ChannelId} metric";
             if (channel is null) return Skip(RuleState.InsufficientData, $"The recording has no {missingWhat}.");
-            if (finite.GetValueOrDefault(channel.Id) == 0) return Skip(RuleState.InsufficientData, $"{channel.DisplayTitle} never had a valid value in this recording (missing, unavailable or a counter error).");
+            if (finite.GetValueOrDefault(channel.Id) == 0)
+            {
+                var text = $"{channel.DisplayTitle} never had a valid value in this recording (missing, unavailable or a counter error).";
+                if (!string.IsNullOrWhiteSpace(channel.UnavailableReason)) text = $"{text} {channel.UnavailableReason}";
+                return Skip(RuleState.InsufficientData, text);
+            }
             if (!rule.Units.TryGetFactor(channel.Unit, out var factor))
                 return Skip(RuleState.InsufficientData, HistoryChannels.IsUnverified(channel.Unit)
                     ? $"The unit of {channel.DisplayTitle} is not verified ({channel.Unit}); it is not interpreted."

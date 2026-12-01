@@ -159,7 +159,7 @@ public sealed class MetricSeries(string key, int capacity = MetricSeries.Default
 public static class DiagnosticMetrics
 {
     public const string Rtt = "connection.rtt", PacketLoss = "connection.packetLossUplink", Reconnects = "connection.reconnects",
-        JitterRaw = "connection.jitterRaw", EstimatedBandwidthRaw = "connection.estimatedBandwidthRaw",
+        Jitter = "connection.jitter", EstimatedBandwidth = "connection.estimatedBandwidth",
         UdpBytes = "connection.udpBytes", TcpBytes = "connection.tcpBytes",
         Fps = "graphics.fps", DirtyFps = "graphics.dirtyFps", ImagingOutMbps = "graphics.imagingOutMbps", QueueingUs = "graphics.queueingUs",
         Cpu = "guest.cpu", Ram = "guest.ram", AvailableRamGiB = "guest.availableRamGiB", DiskActive = "guest.diskActive",
@@ -181,7 +181,7 @@ public sealed class MetricsHistory
         Metric? Blast(string key) => s.BlastMetrics is { } b && b.TryGetValue(key, out var m) ? m : null;
         Metric? Host(string id) => s.HostMetrics?.FirstOrDefault(e => e.Id == id)?.Metric;
         this[DiagnosticMetrics.Rtt].Add(now, s.Connection.RoundTripTime);
-        this[DiagnosticMetrics.PacketLoss].Add(now, s.Connection.PacketLoss);
+        this[DiagnosticMetrics.PacketLoss].Add(now, BlastSessionTransport.PresentPacketLoss(s));
         this[DiagnosticMetrics.Fps].Add(now, s.Graphics.FramesPerSecond);
         this[DiagnosticMetrics.ImagingOutMbps].Add(now, s.Connection.BandwidthConsumption);
         this[DiagnosticMetrics.Cpu].Add(now, s.System.CpuUtilization);
@@ -193,8 +193,8 @@ public sealed class MetricsHistory
         if (s.BlastMetrics is not null)
         {
             this[DiagnosticMetrics.Reconnects].Add(now, Blast("reconnects"));
-            this[DiagnosticMetrics.JitterRaw].Add(now, Blast("jitter"));
-            this[DiagnosticMetrics.EstimatedBandwidthRaw].Add(now, Blast("estimatedBandwidth"));
+            this[DiagnosticMetrics.Jitter].Add(now, Blast("jitter"));
+            this[DiagnosticMetrics.EstimatedBandwidth].Add(now, Blast("estimatedBandwidth"));
             this[DiagnosticMetrics.DirtyFps].Add(now, Blast("dirtyFps"));
             this[DiagnosticMetrics.QueueingUs].Add(now, Blast("outQueueingTime"));
             this[DiagnosticMetrics.UdpBytes].Add(now, Sum(Blast("udpReceivedBytes"), Blast("udpTransmittedBytes")));

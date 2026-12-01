@@ -267,7 +267,7 @@ public static class HealthEvaluator
 {
     private static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>
     {
-        [DiagnosticMetrics.Rtt] = "RTT", [DiagnosticMetrics.PacketLoss] = "packet loss (uplink)", [DiagnosticMetrics.Reconnects] = "reconnects",
+        [DiagnosticMetrics.Rtt] = "RTT", [DiagnosticMetrics.PacketLoss] = "packet loss (uplink)", [DiagnosticMetrics.Jitter] = "jitter (uplink)", [DiagnosticMetrics.Reconnects] = "reconnects",
         [DiagnosticMetrics.Fps] = "FPS", [DiagnosticMetrics.DirtyFps] = "dirty FPS", [DiagnosticMetrics.QueueingUs] = "out queueing time",
         [DiagnosticMetrics.Cpu] = "CPU", [DiagnosticMetrics.Ram] = "RAM", [DiagnosticMetrics.AvailableRamGiB] = "available RAM",
         [DiagnosticMetrics.DiskActive] = "disk active time", [DiagnosticMetrics.Gpu] = "GPU", [DiagnosticMetrics.Vram] = "VRAM", [DiagnosticMetrics.Encoder] = "encoder",
@@ -278,8 +278,10 @@ public static class HealthEvaluator
     {
         var gpuOptional = c.HardwareGpu == true ? new[] { DiagnosticMetrics.Gpu, DiagnosticMetrics.Vram, DiagnosticMetrics.Encoder } : [];
         var connectionNotes = new List<string>();
-        if (c.History.Has(DiagnosticMetrics.JitterRaw)) connectionNotes.Add("jitter and estimated bandwidth units unverified (shown raw, not evaluated)");
-        if (c.Snapshot.BlastMetrics is not null) connectionNotes.Add("bandwidth saturation not assessed (no verified capacity metric)");
+        if (c.Snapshot.BlastMetrics is not null) connectionNotes.Add("bandwidth saturation not assessed (Estimated Bandwidth is Kbps per KB 89350, not link capacity)");
+        var loss = c.Stats(DiagnosticMetrics.PacketLoss, c.Thresholds.StandardWindowSeconds);
+        if (loss.ValidSamples == 0 && loss.LatestReason == BlastSessionTransport.PacketLossNotAssessedReason)
+            connectionNotes.Add(BlastSessionTransport.PacketLossNotAssessedReason);
         var guestNotes = new List<string>();
         guestNotes.Add(c.HardwareGpu switch
         {
@@ -290,7 +292,7 @@ public static class HealthEvaluator
         guestNotes.Add("measured inside the VDI guest, not the hypervisor host");
         return
         [
-            (DiagnosticDomain.Connection, [DiagnosticMetrics.Rtt], [DiagnosticMetrics.PacketLoss, DiagnosticMetrics.Reconnects], connectionNotes),
+            (DiagnosticDomain.Connection, [DiagnosticMetrics.Rtt], [DiagnosticMetrics.PacketLoss, DiagnosticMetrics.Jitter, DiagnosticMetrics.Reconnects], connectionNotes),
             (DiagnosticDomain.Graphics, [DiagnosticMetrics.Fps], [DiagnosticMetrics.DirtyFps, DiagnosticMetrics.QueueingUs, DiagnosticMetrics.Cpu],
                 ["low FPS judged only while Blast dirty frames show the content changing at least as often as the threshold"]),
             (DiagnosticDomain.Guest, [DiagnosticMetrics.Cpu, DiagnosticMetrics.Ram], [DiagnosticMetrics.AvailableRamGiB, DiagnosticMetrics.DiskActive, .. gpuOptional], guestNotes),
@@ -321,13 +323,6 @@ public static class HealthEvaluator
             list.Add(new(domain, key, Names.GetValueOrDefault(key, key), isRequired, state, statistic, value, Unit(key), Threshold(c, key),
                 s.ValidSamples, s.TotalSamples, s.StaleSamples, s.FailedSamples, s.Coverage, window, s.LatestReason, applies));
         }
-        foreach (var (key, name) in new[] { (DiagnosticMetrics.JitterRaw, "jitter (uplink)"), (DiagnosticMetrics.EstimatedBandwidthRaw, "estimated bandwidth (uplink)") })
-        {
-            if (!c.History.Has(key)) continue;
-            var s = c.Stats(key, window);
-            list.Add(new(DiagnosticDomain.Connection, key, name, false, InputState.UnverifiedUnit, "mean", s.Mean, "raw", null,
-                s.ValidSamples, s.TotalSamples, s.StaleSamples, s.FailedSamples, s.Coverage, window, "Unit not documented; shown raw, not evaluated."));
-        }
         return list.ToArray();
     }
 
@@ -339,6 +334,7 @@ public static class HealthEvaluator
         {
             DiagnosticMetrics.Rtt => S($"≥ {t.RttWarningMs:0.##} ms warning"),
             DiagnosticMetrics.PacketLoss => S($"mean ≥ {t.PacketLossWarningPercent:0.##} % warning"),
+            DiagnosticMetrics.Jitter => S($"≥ {t.JitterWarningMs:0.##} ms warning"),
             DiagnosticMetrics.Reconnects => S($"+{t.ReconnectWarningCount} in {t.LongWindowSeconds:0} s"),
             // Low FPS is only judged while the content changes at least as often as the threshold; whether that holds is stated separately (ThresholdApplies).
             DiagnosticMetrics.Fps => S($"< {t.LowFps:0.##} FPS warning"),
@@ -387,7 +383,7 @@ public static class HealthEvaluator
 
     private static string Unit(string key) => key switch
     {
-        DiagnosticMetrics.Rtt => "ms", DiagnosticMetrics.Fps or DiagnosticMetrics.DirtyFps => "FPS", DiagnosticMetrics.QueueingUs => "µs",
+        DiagnosticMetrics.Rtt or DiagnosticMetrics.Jitter => "ms", DiagnosticMetrics.Fps or DiagnosticMetrics.DirtyFps => "FPS", DiagnosticMetrics.QueueingUs => "µs",
         DiagnosticMetrics.AvailableRamGiB => "GiB", DiagnosticMetrics.Reconnects => "", _ => "%"
     };
 

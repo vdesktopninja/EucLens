@@ -87,6 +87,8 @@ public sealed class OmnissaBlastProvider : IMetricsProvider
             }
             metrics[definition.Key] = BlastCounterCatalog.Convert(definition, reading, discovery.Instance ?? $"Session ID: {session.SessionId}; unavailable");
         }
+        // KB 89350 Note 1: on TCP the uplink loss counter does not measure loss. Clear the value before anything displays or records it.
+        metrics["packetLoss"] = BlastSessionTransport.PresentPacketLoss(metrics["packetLoss"], metrics);
         token.ThrowIfCancellationRequested();
         Metric Missing(string unit, string reason) => new(null, unit, reason, Name, now, SampleStatus: MetricStatus.Unavailable);
         var unavailable = Missing("%", "Not exposed by the Blast counter sets.");
@@ -101,10 +103,10 @@ public sealed class OmnissaBlastProvider : IMetricsProvider
             : $"Not detected: no Horizon Blast counters for Windows session {session.SessionId} ({session.Description})";
         return new(now,
             new(blastActive ? RemoteProtocol.OmnissaBlast : RemoteProtocol.Unknown, session.SessionId, Environment.UserName, "N/A", Environment.MachineName,
-                Environment.OSVersion.ToString(), "N/A (negotiated transport not exposed)", started, false, detection),
+                Environment.OSVersion.ToString(), BlastSessionTransport.TransportLabel(metrics), started, false, detection),
             null,
             new(metrics["rtt"], Missing("ms", "One-way network latency is not exposed."),
-                Missing("Mbps", "Estimated Bandwidth (Uplink) unit is unverified; see the raw counter."),
+                Missing(BlastSessionTransport.EstimatedBandwidthUnit, "Estimated Bandwidth (Uplink) is Kbps (KB 89350) but is an uplink estimate, not a measured link capacity."),
                 metrics["imagingOutboundMbps"], metrics["packetLoss"]),
             new(metrics["fps"], metrics["encoderType"].Value is { } code ? $"Raw code {code.ToString(CultureInfo.InvariantCulture)}" : "N/A",
                 "N/A (encoder code mapping unverified)", unavailable, "Blast Extreme", null, "N/A"),

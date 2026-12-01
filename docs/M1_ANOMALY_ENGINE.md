@@ -46,6 +46,7 @@ Units are canonical units; recorded units that convert (see `UnitTable`) are con
 | `conn.rtt.deviation` | `rtt` | absolute ≥ 100 ms **and** baseline (median + 6σ, σ ≥ 5 ms) | ≥ 30 s, ≥ 5 samples | Spike (≥ 1 sample) | Spike: Info, Warning if peak ≥ 300 ms |
 | `conn.loss.sustained` | `packetLoss` (%) | absolute ≥ 1 % | ≥ 30 s, ≥ 5 samples | — | Warning; Critical if ≥ half ≥ 5 % |
 | `conn.loss.burst` | `packetLoss` | absolute ≥ 3 % | — | Burst (≥ 2 samples) | Info; Warning if peak ≥ 10 % |
+| `conn.jitter.high` | `jitter` (ms) | absolute ≥ 30 ms | ≥ 30 s, ≥ 5 samples | — | Warning. Blast only. The 30 ms default matches live diagnostics and is not a KB 89350 threshold |
 | `conn.queueing.increase` | `outQueueing` (µs, ms, s) | absolute ≥ 50 ms **and** baseline (6σ, σ ≥ 5 ms); Blast only | ≥ 15 s, ≥ 5 samples | — | Warning; Critical if ≥ half ≥ 250 ms |
 | `conn.bandwidth.pressure` | `bandwidthConsumption` ÷ `availableBandwidth` (Mbps, Kbps, Gbps, bps; both verified) | ratio ≥ 0.85 | ≥ 30 s, ≥ 5 samples | — | Warning; Critical if ≥ half ≥ 1.0 |
 | `gfx.fps.low` (version 2) | `fps` (FPS), **requires frame demand: dirty FPS ≥ 15** | below 15 FPS **or** baseline (median − 4σ, σ ≥ max(2 FPS, 10 % of the median)) | ≥ 30 s, ≥ 5 samples | — | Warning; Critical if ≥ half < 5 FPS |
@@ -61,10 +62,12 @@ Notes on individual rules:
 
 * **Plausible range.** Values outside it (RTT < 0 or > 1 h, any percentage < 0 or > 100.5, FPS > 1000, …) are counter errors: excluded, counted per metric in `MetricCoverage.OutOfRangeSamples`, never used as evidence.
 * **Packet loss direction.** Horizon records only `Packet Loss (Uplink)`. Observations on a Blast recording say "uplink" and state that the other direction was not measured; on other protocols they state that the direction is not recorded.
+* **Packet loss on TCP.** When all four cumulative Blast byte counters (UDP and TCP, received and transmitted) are present, UDP is zero and TCP is above zero, every packet-loss sample is unavailable ("not assessed over TCP", KB 89350). `conn.loss.sustained` and `conn.loss.burst` then report `InsufficientData` with that reason. A stored zero is not read as healthy. A missing counter, or no traffic on either transport, is unknown and a stored zero stays a measurement. UDP traffic keeps the counter assessable. The recording file is not rewritten.
+* **Jitter.** KB 89350 documents `Jitter (Uplink)` in milliseconds. Recordings that stored the unscaled counter as `raw (unit unverified)` are read as ms; the file keeps its original unit string. `conn.jitter.high` evaluates that channel when the counter has values.
 * **Out-queueing** keeps its recorded unit (µs). It is a Blast counter: the rule is `NotApplicable` without Blast evidence.
 * **Memory.** The metric is utilization. The rule is named `high`, and says that utilization does not show paging or allocation failures.
 * **Disk.** The only recorded disk metric is throughput (MB/s). A throughput spike is an informational *activity* observation. `guest.disk.stall` needs a metric `diskLatency`, which `LoadedHistory` does not provide today; on real recordings it therefore reports `InsufficientData` ("no disk latency or queue metric was recorded") instead of inferring latency from throughput.
-* **Bandwidth.** Horizon's `Estimated Bandwidth` is recorded in an unverified raw unit and is never interpreted; on real Horizon recordings this rule reports `InsufficientData`.
+* **Bandwidth.** KB 89350 documents `Estimated Bandwidth (Uplink)` in Kbps. It is an uplink estimate (the article maps it to PCoIP TX BW Active Limit), not a measured link capacity, so it is not copied into `availableBandwidth`. `conn.bandwidth.pressure` still reports `InsufficientData` on real Horizon recordings.
 * **GPU.** Used only when the recording has valid GPU utilization.
 * **Spike and burst rules are suppressed** by the sustained rule of the same metric when their intervals overlap (within the rule's merge tolerance): one continuing problem is one observation.
 
@@ -105,7 +108,7 @@ Low FPS on a static screen is expected. Activity is established **only** from th
 
 | Needed for | Requirement |
 |---|---|
-| any rule | the metric recorded with ≥ 1 valid sample, in a unit the rule interprets (a `raw (…)` unit is never interpreted) |
+| any rule | the metric recorded with ≥ 1 valid sample, in a unit the rule interprets. A `raw (…)` unit is not interpreted, except the legacy labels on the jitter and estimated-bandwidth channels, which are read unscaled as ms and Kbps (KB 89350). Other raw units are not. |
 | Blast-only rules | `Omnissa Horizon Blast` among the recorded protocols (or, when the recording names none, Blast-only counters with values) |
 | `gfx.*` | the `dirtyFps` counter (FPS) with enough samples to establish activity |
 | rules with a baseline | the reliability gate of §3 |
@@ -169,7 +172,7 @@ Benchmarks: see §12.
 * Absolute **and** baseline for short-lived deviations; practical floors (100 ms RTT, 90 % CPU, 100 MB/s disk).
 * Sustained conditions need duration, sample count and density.
 * Minimum baseline size and duration; trimmed robust statistics; minimum scale.
-* Unit and range validation; unverified raw units never interpreted.
+* Unit and range validation. Unverified raw units are not interpreted, except the legacy labels on jitter (`raw (unit unverified)` → ms), estimated bandwidth (same label → Kbps) and the instantaneous byte counters (`raw (interval unverified)` or `raw (unit unverified)` → bytes/s). Those values are not scaled. Instantaneous bytes are not an analyzer channel. Other raw units are not interpreted.
 * Disconnected stretches and gaps are boundaries, not zeros or continuations.
 * Spike/sustained duplicates folded; correlations clustered; weak links (single-sample spike vs long FPS problem, CPU spike vs FPS) excluded; qualified observations excluded.
 * Protocol evidence: no "Horizon", "Blast" or "uplink" wording without Horizon Blast evidence.
@@ -266,7 +269,7 @@ Real 21,300-sample recording through writer and loader: 13 ms, 0.48 MiB. 25,000 
 ## 13. Known limitations
 
 * **No workload/activity column in `LoadedHistory`.** Display activity is Dirty-FPS-based; Horizon recordings without that counter get `InsufficientData` for graphics rules. A workload value stored in a recording made before 0.5.1 is user-selected and deliberately not used.
-* **No disk latency, queue length, per-direction loss, jitter or bandwidth in verified units** in the history channels today. The rules exist and are tested with such channels, but real recordings report `InsufficientData` for them. Jitter and unverified bandwidth are not interpreted by design.
+* **No disk latency, queue length, or per-direction loss** in the history channels today. Those rules report `InsufficientData` on real recordings. Jitter is milliseconds (KB 89350) and is evaluated when the counter was recorded. Estimated Bandwidth is Kbps and is still not used as link capacity.
 * **Thresholds are defaults from the live engine and engineering judgement**, not calibrated against a fleet. They are configurable (`AnomalyOptions`, `AnomalyRule`) and each rule has a version. Calibration belongs to manual Horizon acceptance (M4).
 * **Baseline is per recording**, not per user or per pool; a short recording has no adaptive rules.
 * **Tolerance-based correlation is a timing heuristic.** Two unrelated problems that happen to coincide within 5 s are correlated, and the text says so ("correlated timing").

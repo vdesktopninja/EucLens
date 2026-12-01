@@ -6,7 +6,7 @@ namespace EucLens.Diagnostics;
 public static class DiagnosticRuleIds
 {
     public const string Rtt = "connection.rtt.sustained", RttUnstable = "connection.rtt.unstable", PacketLoss = "connection.packetloss.uplink",
-        Reconnects = "connection.reconnects", LowFps = "graphics.fps.low", FpsUnstable = "graphics.fps.unstable", Queueing = "graphics.queueing",
+        Jitter = "connection.jitter.sustained", Reconnects = "connection.reconnects", LowFps = "graphics.fps.low", FpsUnstable = "graphics.fps.unstable", Queueing = "graphics.queueing",
         CpuBoundGraphics = "graphics.bottleneck.cpu", GpuBoundGraphics = "graphics.bottleneck.gpu", NetworkGraphics = "graphics.bottleneck.network",
         Cpu = "guest.cpu.saturation", Memory = "guest.memory.pressure", Disk = "guest.disk.saturation",
         Gpu = "gpu.utilization", Vram = "gpu.memory.pressure", Encoder = "gpu.encoder", SoftwareRendering = "gpu.software-rendering",
@@ -18,7 +18,7 @@ public static class DiagnosticRuleSet
     /// <summary>The default rule set. Add a rule by appending an <see cref="IDomainRule"/>; no other module changes.</summary>
     public static IReadOnlyList<IDomainRule> Default() =>
     [
-        new RttRule(), new RttInstabilityRule(), new PacketLossRule(), new ReconnectRule(),
+        new RttRule(), new RttInstabilityRule(), new PacketLossRule(), new JitterRule(), new ReconnectRule(),
         new LowFpsRule(), new FrameDeliveryInstabilityRule(), new QueueingRule(), new CpuBoundGraphicsRule(), new GpuBoundGraphicsRule(), new NetworkGraphicsRule(),
         new CpuSaturationRule(), new GuestMemoryPressureRule(), new DiskSaturationRule(),
         new GpuUtilizationRule(), new VramPressureRule(), new EncoderRule(), new SoftwareRenderingRule(),
@@ -158,7 +158,7 @@ public sealed class RttInstabilityRule : IDomainRule
                 Fmt.S($"Warning when the RTT interquartile range (P75 − P25) ≥ {Fmt.N(t.RttInstabilitySpreadMs)} ms over {t.StandardWindowSeconds:0} s with sufficient coverage (spikes in up to 25 % of samples do not move it). Recovers when it stays below {Fmt.N(t.RttInstabilitySpreadMs * (1 - t.RecoveryMarginPercent / 100))} ms over {t.RecoveryWindowSeconds:0} s."),
                 ["Bursty congestion or bufferbloat on a shared link", "Wi-Fi interference or roaming on the client side", "Route changes or VPN tunnel instability"],
                 ["Check whether packet loss rises at the same time.", "Repeat from a wired client connection to isolate Wi-Fi.", "Record a longer session and compare periods of instability with network events."],
-                "Based on Blast RTT only; the jitter counter is not used because its unit is not documented."));
+                "Based on Blast RTT only. Uplink jitter is assessed by its own rule, in milliseconds (KB 89350)."));
         }
         var r = c.Stats(DiagnosticMetrics.Rtt, t.RecoveryWindowSeconds);
         return r.IsSufficient(t) && r.Spread < t.RttInstabilitySpreadMs * (1 - t.RecoveryMarginPercent / 100)
@@ -189,12 +189,34 @@ public sealed class PacketLossRule : IDomainRule
                 Fmt.S($"Warning when mean uplink loss ≥ {Fmt.N(t.PacketLossWarningPercent)} % (Critical ≥ {Fmt.N(t.PacketLossCriticalPercent)} %) over {t.StandardWindowSeconds:0} s with sufficient coverage. Recovers when the mean stays below {Fmt.N(t.PacketLossWarningPercent * (1 - t.RecoveryMarginPercent / 100))} % over {t.RecoveryWindowSeconds:0} s."),
                 ["Congested or lossy access network (Wi-Fi, mobile, home broadband)", "Firewall, VPN or gateway dropping UDP under load", "Duplex or interface errors on a network segment"],
                 ["Check the client's local network (wired vs Wi-Fi).", "Review interface error counters and gateway statistics on the path.", "Correlate with RTT instability and reconnect events."],
-                "The counter is uplink-only (client to agent). Downstream (agent to client) loss is not measured and is not inferred."));
+                "The counter is uplink-only (client to agent). Downstream (agent to client) loss is not measured and is not inferred. When Blast byte counters show traffic on TCP only, the reading is not assessed (KB 89350)."));
         }
         var r = c.Stats(DiagnosticMetrics.PacketLoss, t.RecoveryWindowSeconds);
         return r.IsSufficient(t) && r.Mean < t.PacketLossWarningPercent * (1 - t.RecoveryMarginPercent / 100)
             ? RuleOutcome.Recovered(Fmt.S($"Mean uplink loss {Fmt.N(r.Mean)} % over {t.RecoveryWindowSeconds:0} s.")) : RuleOutcome.Normal;
     }
+}
+
+/// <summary>
+/// Uplink jitter in milliseconds (KB 89350). The warning is an initial default, not a threshold the KB publishes for this counter.
+/// </summary>
+public sealed class JitterRule : SustainedThresholdRule
+{
+    public override string Id => DiagnosticRuleIds.Jitter;
+    public override DiagnosticDomain Domain => DiagnosticDomain.Connection;
+    protected override string MetricKey => DiagnosticMetrics.Jitter;
+    protected override string MetricName => "Blast uplink jitter";
+    protected override string Unit => "ms";
+    protected override string Title => "Elevated Blast uplink jitter";
+    protected override double Warning(DiagnosticThresholds t) => t.JitterWarningMs;
+    protected override Metric? Current(SessionSnapshot s) =>
+        s.BlastMetrics is { } blast && blast.TryGetValue("jitter", out var metric) ? metric : null;
+    protected override IReadOnlyList<string> Causes(DiagnosticContext c) =>
+        ["Variable delay on the client path (Wi-Fi, VPN, or a congested access link)", "Queueing that moves round-trip time around without holding the average above its threshold"];
+    protected override IReadOnlyList<string> Actions(DiagnosticContext c) =>
+        ["Compare jitter with RTT over the same window.", "Repeat from a wired client connection to isolate Wi-Fi.", "Record a longer session before changing Blast policy."];
+    protected override string Limitations =>
+        "Jitter (Uplink) is milliseconds (KB 89350: \"Network jitter for uplink in Milliseconds\"). The warning default is 30 ms, the number Omnissa publishes as the high RTT-variance bound for Horizon Client network-quality scoring on BEAT or UDP (NetworkStatsBeatRttvMSHigh). That bound is a client quality-score input, not a threshold KB 89350 sets for this agent counter. The counter is uplink only.";
 }
 
 public sealed class ReconnectRule : IDomainRule
@@ -475,7 +497,7 @@ public sealed class NetworkGraphicsRule : FrameRateBottleneckRule
             Fmt.S($"Low-FPS condition and (RTT ≥ {Fmt.N(t.RttWarningMs)} ms sustained or mean uplink loss ≥ {Fmt.N(t.PacketLossWarningPercent)} %) over {t.StandardWindowSeconds:0} s."),
             ["Congested or lossy network path", "Bandwidth limits on the path or in Blast policy"],
             ["Investigate the connection findings first.", "Compare imaging bandwidth with known link capacity.", "Repeat the test from a different network."],
-            "Correlation, not proof. Bandwidth saturation cannot be confirmed without a verified capacity metric.");
+            "Correlation, not proof. Bandwidth saturation cannot be confirmed: Estimated Bandwidth (Uplink) is an uplink estimate in Kbps (KB 89350), not a measured link capacity. Packet loss is not used when the session's byte counters show TCP only.");
     }
 }
 
@@ -696,18 +718,32 @@ public sealed class ExcludedMetricsRule : IDomainRule
     public RuleOutcome Evaluate(DiagnosticContext c)
     {
         var t = c.Thresholds;
-        var jitter = c.Stats(DiagnosticMetrics.JitterRaw, t.StandardWindowSeconds);
-        var bandwidth = c.Stats(DiagnosticMetrics.EstimatedBandwidthRaw, t.StandardWindowSeconds);
-        if (jitter.ValidSamples == 0 && bandwidth.ValidSamples == 0) return RuleOutcome.NotApplicable("No Blast jitter or bandwidth samples.");
+        var bandwidth = c.Stats(DiagnosticMetrics.EstimatedBandwidth, t.StandardWindowSeconds);
+        bool Unverified(string key) => c.Snapshot.BlastMetrics is { } blast && blast.TryGetValue(key, out var metric)
+            && metric.Status == MetricStatus.Available && HistoryChannels.IsUnverified(metric.Unit);
+        var poll = Unverified("pollRate");
+        var fbc = Unverified("fbcRate");
+        if (bandwidth.ValidSamples == 0 && !poll && !fbc) return RuleOutcome.NotApplicable("No excluded Blast counters in this window.");
         var udp = c.History.Has(DiagnosticMetrics.UdpBytes) ? c.History[DiagnosticMetrics.UdpBytes].Delta(c.Now, t.StandardWindowSeconds) : null;
         var tcp = c.History.Has(DiagnosticMetrics.TcpBytes) ? c.History[DiagnosticMetrics.TcpBytes].Delta(c.Now, t.StandardWindowSeconds) : null;
-        return RuleOutcome.Raise(Severity.Info, new("Some connection metrics are shown but not evaluated",
-            "Jitter (Uplink) and Estimated Bandwidth (Uplink) have no documented units, so they are shown as raw evidence only. Bandwidth saturation is not assessed because no verified link-capacity metric exists. UDP/TCP byte counts show where traffic flowed, not which transport was negotiated.",
-            t.StandardWindowSeconds, jitter.ValidSamples, jitter.TotalSamples,
-            [new("Jitter (raw) mean", Fmt.N(jitter.Mean), "unit unverified"), new("Estimated bandwidth (raw) mean", Fmt.N(bandwidth.Mean), "unit unverified"),
-             new("UDP bytes in window", Fmt.N(udp, "#,0")), new("TCP bytes in window", Fmt.N(tcp, "#,0"))],
-            "Information while unverified-unit metrics are present.", ["Units are not documented by Omnissa for these counters"],
-            ["Confirm units with PerfMon 'Show description' on your agent build before tuning any rule on them."],
-            "Excluded from all unit-dependent thresholds."));
+        var undocumentedNames = new List<string>(2);
+        if (poll) undocumentedNames.Add("Poll Rate");
+        if (fbc) undocumentedNames.Add("FBC Rate");
+        var undocumented = undocumentedNames.Count switch
+        {
+            0 => "",
+            1 => $" {undocumentedNames[0]} is still present without a documented unit, so it is not evaluated.",
+            _ => $" {string.Join(" and ", undocumentedNames)} are still present without a documented unit, so they are not evaluated.",
+        };
+        return RuleOutcome.Raise(Severity.Info, new("Estimated uplink bandwidth is not link capacity",
+            "Estimated Bandwidth (Uplink) is shown in Kbps (KB 89350: \"Estimated network bandwidth for uplink in Kbps\"). It is an uplink estimate, not a measured link capacity, so bandwidth saturation is not assessed. UDP and TCP byte counters show where traffic flowed; they are not the negotiated transport." + undocumented,
+            t.StandardWindowSeconds, bandwidth.ValidSamples, bandwidth.TotalSamples,
+            [new("Estimated bandwidth mean", $"{Fmt.N(bandwidth.Mean)} Kbps", "KB 89350, not link capacity"),
+             new("UDP bytes in window", Fmt.N(udp, "#,0")), new("TCP bytes in window", Fmt.N(tcp, "#,0")),
+             new("Poll Rate", poll ? "present, unit unverified" : "not in this sample"), new("FBC Rate", fbc ? "present, unit unverified" : "not in this sample")],
+            "Information while Estimated Bandwidth is present or a counter still has no documented unit.",
+            ["KB 89350 documents the unit and maps the counter to PCoIP TX BW Active Limit, not to path capacity"],
+            ["Do not treat Estimated Bandwidth as available link capacity.", "Jitter is evaluated separately, in milliseconds."],
+            "Bandwidth saturation stays unassessed. Jitter is not excluded."));
     }
 }

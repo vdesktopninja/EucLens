@@ -4,7 +4,7 @@ namespace EucLens.Core;
 
 /// <summary>One metric over a recording: one value per sample, NaN where the recording has no valid value (a missing value is never a zero).</summary>
 /// <param name="Unit">The unit exactly as recorded; it is checked against what a rule can interpret, never assumed.</param>
-public sealed record AnomalyChannel(string Id, string Unit, double[] Values, string? Title = null)
+public sealed record AnomalyChannel(string Id, string Unit, double[] Values, string? Title = null, string? UnavailableReason = null)
 {
     public string DisplayTitle => Title ?? HistoryChannels.Find(Id)?.Title ?? Id;
 }
@@ -145,7 +145,7 @@ public sealed class AnomalyInput
         if (problems.Length > 0) reduced = true;
         if (info.LostSamples > 0) { notes.Add($"{info.LostSamples.ToString("N0", CultureInfo.InvariantCulture)} sample(s) could not be written during the recording (data loss)."); reduced = true; }
 
-        var channels = history.AllChannels.Select(c => new AnomalyChannel(c.Channel.Id, c.Unit, c.Values, c.Channel.Title)).ToArray();
+        var channels = history.AllChannels.Select(c => new AnomalyChannel(c.Channel.Id, c.Unit, c.Values, c.Channel.Title, c.UnavailableReason)).ToArray();
         // The history guarantees time order; duplicates are possible and are combined by Create when present.
         // "Unknown protocol" means the provider found no Blast counters at that moment; it is a detection state, not a second protocol. Next to a detected protocol it is
         // left out, so that a recording of one Horizon session is not treated as a mix of protocols. A recording with nothing but "Unknown" keeps it.

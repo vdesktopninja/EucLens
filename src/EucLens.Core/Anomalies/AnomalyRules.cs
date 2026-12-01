@@ -114,6 +114,9 @@ public static class AnomalyRules
         new() { Id = "conn.loss.burst", ChannelId = "packetLoss", Domain = HistoryGroup.Connection, Title = "Packet loss burst", Units = UnitTable.Percent, MaximumValue = 100.5,
             AbsoluteThreshold = 3, CriticalThreshold = 10, SustainedAfter = Thirty, MinimumSamples = 5, ShortKind = ObservationKind.Burst, ShortMinimumSamples = 2,
             MergeTolerance = TimeSpan.FromSeconds(5), SuppressedBy = ["conn.loss.sustained"] },
+        // KB 89350: jitter is milliseconds. 30 ms matches DiagnosticThresholds.JitterWarningMs (client RTTV high bound, not a KB threshold).
+        new() { Id = "conn.jitter.high", ChannelId = "jitter", Domain = HistoryGroup.Connection, Title = "Sustained high uplink jitter", Units = UnitTable.Milliseconds, MaximumValue = 60_000,
+            AbsoluteThreshold = 30, SustainedAfter = Thirty, MinimumSamples = 5, RequiresBlast = true },
         new() { Id = "conn.queueing.increase", ChannelId = "outQueueing", Domain = HistoryGroup.Connection, Title = "Increased image-delivery queueing", Units = UnitTable.Milliseconds, MaximumValue = 3_600_000,
             Criterion = RuleCriterion.Both, AbsoluteThreshold = 50, CriticalThreshold = 250, Baseline = new(6, 5), SustainedAfter = TimeSpan.FromSeconds(15), MinimumSamples = 5, RequiresBlast = true },
         new() { Id = "conn.bandwidth.pressure", ChannelId = "bandwidthConsumption", RatioOfChannelId = "availableBandwidth", Domain = HistoryGroup.Connection, Title = "Bandwidth consumption close to the available bandwidth",

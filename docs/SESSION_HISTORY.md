@@ -53,7 +53,8 @@ database, service, telemetry or LLM. The format stays `euclens.recording/1`; eve
   recording start/end; session changes (never with identity details). Sorted by UTC time, file order as tie-break.
 * `Incidents`: user incidents with the recorded diagnostic state (assessments, active finding ids) and the nearest samples before and after.
 * Columnar series for the metric channels (UTC ticks plus one `double[]` per channel, `NaN` = no valid value). A channel that never had a
-  valid value is not offered. Raw counters keep their unit string and are flagged "unit unverified"; nothing is converted.
+  valid value is not offered. Raw counters keep their stored unit string and are flagged "unit unverified"; the numbers are not scaled.
+  Jitter (Uplink) and Estimated Bandwidth (Uplink) stored as `raw (unit unverified)` are read as ms and Kbps (KB 89350). The values are not scaled and the stored unit string is kept. The file is not rewritten. Packet loss on a TCP-only byte-counter trace is read as unavailable, not as zero.
 * Issues: damaged lines, missing parts, truncated tail (informational), unreadable compressed data, the 250,000 sample cap. Incompatible
   or unreadable recordings raise `RecordingFormatException` with a plain message.
 * Memory: about 8 bytes × channels per sample (8 h at 1 Hz ≈ 4 MB). Raw lines are never kept.
