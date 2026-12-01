@@ -1,4 +1,4 @@
-# Application identity, About and update checking (0.5.1)
+# Application identity, About and update checking (0.6.0)
 
 Presentation and one opt-in feature. Nothing here changes monitoring, diagnostic rules, thresholds, Session History, chart navigation or the recording format.
 
