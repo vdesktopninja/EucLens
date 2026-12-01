@@ -280,8 +280,8 @@ public static class HealthEvaluator
         var connectionNotes = new List<string>();
         if (c.Snapshot.BlastMetrics is not null) connectionNotes.Add("bandwidth saturation not assessed (Estimated Bandwidth is Kbps per KB 89350, not link capacity)");
         var loss = c.Stats(DiagnosticMetrics.PacketLoss, c.Thresholds.StandardWindowSeconds);
-        if (loss.ValidSamples == 0 && loss.LatestReason is { } lossReason && lossReason.Contains("not assessed over TCP", StringComparison.Ordinal))
-            connectionNotes.Add(lossReason);
+        if (loss.ValidSamples == 0 && loss.LatestReason == BlastSessionTransport.PacketLossNotAssessedReason)
+            connectionNotes.Add(BlastSessionTransport.PacketLossNotAssessedReason);
         var guestNotes = new List<string>();
         guestNotes.Add(c.HardwareGpu switch
         {

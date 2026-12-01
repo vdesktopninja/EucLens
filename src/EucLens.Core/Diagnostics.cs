@@ -28,6 +28,10 @@ public sealed record DomainAssessment(DiagnosticDomain Domain, HealthState State
     public string StateLabel => State == HealthState.InsufficientData ? "Insufficient Data" : State.ToString();
 }
 
+/// <summary>
+/// <see cref="UnverifiedUnit"/> remains so the diagnostics page can report that count. No current assessment input uses it:
+/// Poll Rate and FBC Rate are named by <c>dataquality.excluded-metrics</c> instead, because they are not windowed inputs.
+/// </summary>
 public enum InputState { Evaluated, Insufficient, NotCollected, UnverifiedUnit }
 
 /// <summary>

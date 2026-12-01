@@ -78,8 +78,9 @@ RdeServer) are not collected yet.
 1. In the Horizon desktop, open a command prompt and run `query session` (or
    check Task Manager → Users → Session column). Note your session ID, *N*.
 2. Start `perfmon.exe` → *Performance Monitor* → **+** (Add Counters).
-3. Expand **Horizon Blast Session Counters**, select `RTT`, `Packet Loss (Uplink)`
-   and `Jitter (Uplink)`, choose the instance `Session ID: N; (main)` and click **Add**.
+3. Expand **Horizon Blast Session Counters**, select `RTT`, `Packet Loss (Uplink)`,
+   `Jitter (Uplink)` and `Estimated Bandwidth (Uplink)`, choose the instance
+   `Session ID: N; (main)` and click **Add**.
 4. Expand **Horizon Blast Imaging Counters**, add `Frames per second`,
    `Dirty frames per second`, `Outbound Bandwidth (Kbps)` and `Encoder Type` for
    `Session ID: N; Channel: Imaging; (main)`.
@@ -89,10 +90,14 @@ RdeServer) are not collected yet.
 6. Set PerfMon to a 1-second sample interval (Properties → General), switch the
    view to **Report** (Ctrl+G), and run EUC Lens side by side in Real Session mode.
 7. Expected agreement:
-   * RTT, packet loss and FPS match within one sampling interval. The two tools
-     sample at slightly different moments, so compare trends rather than single values.
+   * RTT and FPS match within one sampling interval. The two tools sample at
+     slightly different moments, so compare trends rather than single values.
+     Packet loss matches the same way when the byte counters show UDP or mixed
+     traffic. On TCP-only traffic EUC Lens shows N/A ("not assessed over TCP");
+     compare PerfMon's raw `Packet Loss (Uplink)`, which stays at zero except
+     during a complete disconnect.
    * EUC Lens Mbps × 1000 = PerfMon `Outbound Bandwidth (Kbps)`.
-   * Jitter matches PerfMon in milliseconds, and estimated bandwidth matches PerfMon in Kbps. Encoder type matches the raw code. Poll Rate and FBC Rate stay raw.
+   * Jitter matches PerfMon in milliseconds. `Estimated Bandwidth (Uplink)` matches PerfMon in Kbps. Encoder type matches the raw code. Poll Rate and FBC Rate stay raw.
    * Each card's detail line shows the full counter path it read, so you can
      check that it uses your session's instance.
 8. For an offline comparison, record in EUC Lens and export CSV, and log the

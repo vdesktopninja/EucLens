@@ -62,7 +62,7 @@ Notes on individual rules:
 
 * **Plausible range.** Values outside it (RTT < 0 or > 1 h, any percentage < 0 or > 100.5, FPS > 1000, …) are counter errors: excluded, counted per metric in `MetricCoverage.OutOfRangeSamples`, never used as evidence.
 * **Packet loss direction.** Horizon records only `Packet Loss (Uplink)`. Observations on a Blast recording say "uplink" and state that the other direction was not measured; on other protocols they state that the direction is not recorded.
-* **Packet loss on TCP.** When the recording's cumulative Blast byte counters show UDP at zero and TCP above zero, every packet-loss sample is unavailable ("not assessed over TCP", KB 89350). `conn.loss.sustained` and `conn.loss.burst` then report `InsufficientData` with that reason. A stored zero is not read as healthy. UDP traffic keeps the counter assessable. The recording file is not rewritten.
+* **Packet loss on TCP.** When all four cumulative Blast byte counters (UDP and TCP, received and transmitted) are present, UDP is zero and TCP is above zero, every packet-loss sample is unavailable ("not assessed over TCP", KB 89350). `conn.loss.sustained` and `conn.loss.burst` then report `InsufficientData` with that reason. A stored zero is not read as healthy. A missing counter, or no traffic on either transport, is unknown and a stored zero stays a measurement. UDP traffic keeps the counter assessable. The recording file is not rewritten.
 * **Jitter.** KB 89350 documents `Jitter (Uplink)` in milliseconds. Recordings that stored the unscaled counter as `raw (unit unverified)` are read as ms; the file keeps its original unit string. `conn.jitter.high` evaluates that channel when the counter has values.
 * **Out-queueing** keeps its recorded unit (µs). It is a Blast counter: the rule is `NotApplicable` without Blast evidence.
 * **Memory.** The metric is utilization. The rule is named `high`, and says that utilization does not show paging or allocation failures.
@@ -108,7 +108,7 @@ Low FPS on a static screen is expected. Activity is established **only** from th
 
 | Needed for | Requirement |
 |---|---|
-| any rule | the metric recorded with ≥ 1 valid sample, in a unit the rule interprets (a `raw (…)` unit is never interpreted) |
+| any rule | the metric recorded with ≥ 1 valid sample, in a unit the rule interprets. A `raw (…)` unit is not interpreted, except the legacy labels on the jitter and estimated-bandwidth channels, which are read unscaled as ms and Kbps (KB 89350). Other raw units are not. |
 | Blast-only rules | `Omnissa Horizon Blast` among the recorded protocols (or, when the recording names none, Blast-only counters with values) |
 | `gfx.*` | the `dirtyFps` counter (FPS) with enough samples to establish activity |
 | rules with a baseline | the reliability gate of §3 |
@@ -172,7 +172,7 @@ Benchmarks: see §12.
 * Absolute **and** baseline for short-lived deviations; practical floors (100 ms RTT, 90 % CPU, 100 MB/s disk).
 * Sustained conditions need duration, sample count and density.
 * Minimum baseline size and duration; trimmed robust statistics; minimum scale.
-* Unit and range validation; unverified raw units never interpreted.
+* Unit and range validation. Unverified raw units are not interpreted, except the legacy labels on jitter (`raw (unit unverified)` → ms), estimated bandwidth (same label → Kbps) and the instantaneous byte counters (`raw (interval unverified)` or `raw (unit unverified)` → bytes/s). Those values are not scaled. Instantaneous bytes are not an analyzer channel. Other raw units are not interpreted.
 * Disconnected stretches and gaps are boundaries, not zeros or continuations.
 * Spike/sustained duplicates folded; correlations clustered; weak links (single-sample spike vs long FPS problem, CPU spike vs FPS) excluded; qualified observations excluded.
 * Protocol evidence: no "Horizon", "Blast" or "uplink" wording without Horizon Blast evidence.

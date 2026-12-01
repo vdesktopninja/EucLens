@@ -335,7 +335,8 @@ public sealed class BlastProviderTests
 
         Assert.Equal(MetricStatus.Unavailable, sample.Connection.PacketLoss.Status);
         Assert.Null(sample.Connection.PacketLoss.Value);
-        Assert.Contains("not assessed over TCP", sample.Connection.PacketLoss.UnavailableReason);
+        Assert.Equal(0, sample.Connection.PacketLoss.RawValue);
+        Assert.Equal(BlastSessionTransport.PacketLossNotAssessedReason, sample.Connection.PacketLoss.UnavailableReason);
         Assert.Equal("N/A", sample.Connection.PacketLoss.Display);
         Assert.Equal(MetricStatus.Unavailable, sample.BlastMetrics!["packetLoss"].Status);
         Assert.Null(sample.BlastMetrics["packetLoss"].Value);
@@ -379,8 +380,10 @@ public sealed class BlastProviderTests
         reader.Add(Session, instance, "Cumulative Transmitted Bytes over TCP", 0);
         await using var provider = new OmnissaBlastProvider(reader, new FakeContext(3));
 
-        var loss = (await provider.CollectAsync()).Connection.PacketLoss;
+        var sample = await provider.CollectAsync();
+        var loss = sample.Connection.PacketLoss;
 
+        Assert.Equal(BlastSessionTransport.TransportUnknown, sample.Session.Transport);
         Assert.Equal(MetricStatus.Available, loss.Status);
         Assert.Equal(0, loss.Value);
     }

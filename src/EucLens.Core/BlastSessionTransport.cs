@@ -22,12 +22,12 @@ public static class BlastSessionTransport
 
     /// <summary>
     /// Shown instead of a packet-loss percentage when the byte counters show traffic on TCP only.
+    /// Kept short because it is copied into collection status and into Insufficient Data reasons.
     /// KB 89350 Note 1: "Blast does not have insight into what is occurring in the TCP stack. If your session uses TCP,
     /// this metric will not increment from zero. The exception will be if the network connection is lost completely,
     /// there will be some loss until the session times out."
     /// </summary>
-    public const string PacketLossNotAssessedReason =
-        "not assessed over TCP: Blast does not measure uplink packet loss on TCP (KB 89350). The counter stays at zero unless the connection is lost completely, and that reading is not reported as a loss percentage.";
+    public const string PacketLossNotAssessedReason = "not assessed over TCP";
 
     public const string TransportUnknown = "N/A (negotiated transport not exposed)";
     public const string TransportTcp =

@@ -726,7 +726,15 @@ public sealed class ExcludedMetricsRule : IDomainRule
         if (bandwidth.ValidSamples == 0 && !poll && !fbc) return RuleOutcome.NotApplicable("No excluded Blast counters in this window.");
         var udp = c.History.Has(DiagnosticMetrics.UdpBytes) ? c.History[DiagnosticMetrics.UdpBytes].Delta(c.Now, t.StandardWindowSeconds) : null;
         var tcp = c.History.Has(DiagnosticMetrics.TcpBytes) ? c.History[DiagnosticMetrics.TcpBytes].Delta(c.Now, t.StandardWindowSeconds) : null;
-        var undocumented = poll || fbc ? " Poll Rate and FBC Rate are still present without a documented unit, so they are not evaluated." : "";
+        var undocumentedNames = new List<string>(2);
+        if (poll) undocumentedNames.Add("Poll Rate");
+        if (fbc) undocumentedNames.Add("FBC Rate");
+        var undocumented = undocumentedNames.Count switch
+        {
+            0 => "",
+            1 => $" {undocumentedNames[0]} is still present without a documented unit, so it is not evaluated.",
+            _ => $" {string.Join(" and ", undocumentedNames)} are still present without a documented unit, so they are not evaluated.",
+        };
         return RuleOutcome.Raise(Severity.Info, new("Estimated uplink bandwidth is not link capacity",
             "Estimated Bandwidth (Uplink) is shown in Kbps (KB 89350: \"Estimated network bandwidth for uplink in Kbps\"). It is an uplink estimate, not a measured link capacity, so bandwidth saturation is not assessed. UDP and TCP byte counters show where traffic flowed; they are not the negotiated transport." + undocumented,
             t.StandardWindowSeconds, bandwidth.ValidSamples, bandwidth.TotalSamples,
