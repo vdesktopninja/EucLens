@@ -6,7 +6,7 @@
 
 Open-source Windows diagnostics for EUC and VDI environments.
 
-## [⬇ Download EUC Lens v0.5.1](https://github.com/vdesktopninja/EucLens/releases/tag/v0.5.1)
+## [⬇ Download EUC Lens v0.6.0](https://github.com/vdesktopninja/EucLens/releases/tag/v0.6.0)
 
 Portable · no installer · no server · no cloud · no telemetry
 

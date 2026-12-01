@@ -1,4 +1,4 @@
-# Application identity, About and update checking (0.5.1)
+# Application identity, About and update checking (0.6.0)
 
 Presentation and one opt-in feature. Nothing here changes monitoring, diagnostic rules, thresholds, Session History, chart navigation or the recording format.
 
@@ -11,20 +11,20 @@ values back (`AppIdentity`), so the About page cannot disagree with Explorer.
 |---|---|---|
 | Product | EUC Lens | Properties → Details → Product name |
 | Description | Remote Session Performance Diagnostics | Comments; the file description reads "EUC Lens - Remote Session Performance Diagnostics" (the name Task Manager shows) |
-| Version | 0.5.1 (`<Version>`; file version 0.5.1.0) | Product version, File version, About, navigation footer, recordings |
+| Version | 0.6.0 (`<Version>`; file version 0.6.0.0) | Product version, File version, About, navigation footer, recordings |
 | Author | Dominik Jakubowski (`<Authors>`) | About, copied version information, assembly metadata (`Author`) |
 | Publisher / professional brand | VDI Ninja (`<Company>`) | Company name in the executable's properties, About, copied version information |
 | Website | https://vdesktop.ninja (`<EucLensWebsite>`) | About (a button that opens it in the default browser), copied version information, assembly metadata (`Website`) |
 | Copyright | Copyright (c) 2026 EUC Lens contributors | The first copyright line of `LICENSE`, **unchanged**. It was not rewritten to name the author: whether to add Dominik Jakubowski to that line is a legal choice for the owner, and no existing contributor or attribution was removed. |
 | License | MIT (`LICENSE`) | About, assembly metadata |
 | Repository | https://github.com/vdesktopninja/EucLens (the repository was formerly named RDA; the application uses the new address and does not rely on redirects) | About, update check |
-| Commit | the build's commit (`-p:EucLensCommit=<sha>`; the Windows workflow passes `github.sha`) | About ("Build"), as an abbreviated hexadecimal id. A local build says "not recorded (local build)". It is deliberately **not** appended to the product version, so Explorer shows exactly 0.5.1. |
+| Commit | the build's commit (`-p:EucLensCommit=<sha>`; the Windows workflow passes `github.sha`) | About ("Build"), as an abbreviated hexadecimal id. A local build says "not recorded (local build)". It is deliberately **not** appended to the product version, so Explorer shows exactly 0.6.0. |
 
 Windows has no standard field for an author in an executable's properties: Explorer → Properties → Details shows the *Company* (VDI Ninja) next to the product name, version, copyright and description; the author appears in About and the copied version information, and is carried in the assembly metadata.
 
 The author, brand and website are written once as well (`Directory.Build.props`); a test fails if About, the copied text, the properties or these documents disagree. The version is not typed in any view; a test fails if a XAML file or the About code contains a version literal. `app.manifest` keeps its own, unrelated assembly identity.
 
-CI verifies the published executable's product name, file description, comments, company, copyright, product version (exactly `0.5.1`) and file version (`0.5.1.0`),
+CI verifies the published executable's product name, file description, comments, company, copyright, product version (exactly `0.6.0`) and file version (`0.6.0.0`),
 and prints them; the smoke test reads the same fields from the running process and compares them with the About page's source.
 
 ## 2. The About page
@@ -35,7 +35,7 @@ version; no computer name, user name or address), **Open GitHub repository**, th
 `CHANGELOG.md` section of exactly this version), the MIT license text and the open-source acknowledgments (`THIRD_PARTY_NOTICES.md`) and the verbatim third-party license texts and notices that the redistributed components require (the `licenses` folder; about 300 KB, in a scrollable read-only box). The legal texts are the repository's own files embedded
 into the executable; a test compares them with the files and with the restored package list (every restored package must be acknowledged).
 
-The navigation footer shows "Version 0.5.1" discreetly. No release-channel label is shown: the version and the build commit identify the release, and the release notes are those of this version.
+The navigation footer shows "Version 0.6.0" discreetly. No release-channel label is shown: the version and the build commit identify the release, and the release notes are those of this version.
 The page uses the shared typography tokens and both themes; the Windows smoke test checks it at every size, scale and theme, with all disclosures open, and writes screenshots.
 
 ## 3. Update checking
@@ -61,7 +61,7 @@ What a check does:
 
 1. Take the `EucLens.exe` that the validated Windows CI run published (the `EucLens-win-x64` workflow artifact) and verify its SHA-256 against that run.
 2. Upload it to the GitHub Release **renamed to `EucLens-win-x64.exe`** (same bytes), and optionally `EucLens-win-x64.exe.sha256` beside it. The About page's check finds the release by the first name only.
-3. The tag is a semantic version, `v0.5.1` (a pre-release tag such as `v0.6.0-rc.1`, and the pre-release flag, keep it out of the stable check).
+3. The tag is a semantic version, `v0.6.0` (a pre-release tag such as `v0.6.0-rc.1`, and the pre-release flag, keep it out of the stable check).
 4. Do not attach a differently named copy of the executable to a release that should be offered: it would not be recognized, and the page would say there is no Windows download.
 * **Results are ordinary messages**: update available; latest version; no public release (also for a private repository, which answers 404 anonymously); newer release without a Windows build; offline/proxy/firewall; secure connection could not be verified; timeout; rate limit (with a reset time only when plausible); GitHub unavailable;
   unreadable answer; unsafe redirect; cancelled. A message never quotes the response or an exception. The UI thread is never blocked (the request is awaited, the button is disabled and the page says it is checking), and monitoring and recording are unaffected whatever happens.
